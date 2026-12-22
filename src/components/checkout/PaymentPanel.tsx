@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Check, Copy, QrCode } from "lucide-react";
 import { Button } from "@/components/ui";
+import { submitSepayCheckoutForm } from "@/features/orders/sepayRedirect";
 import { formatVnd } from "@/lib/format";
 import type { PaymentSession, PaymentStatus } from "@/types/api";
 
@@ -143,6 +144,14 @@ export function PaymentPanel({
 }: PaymentPanelProps) {
   const details = extractSePayDetails(payment, orderTotal, orderCode);
   const safeCheckoutUrl = validateCheckoutUrl(payment.checkoutUrl);
+  const formFields = payment.formFields ?? {};
+  const hasSepayForm =
+    Boolean(safeCheckoutUrl) &&
+    Object.keys(formFields).length > 0 &&
+    paymentStatus !== "PAID";
+  const isSandboxCheckout = safeCheckoutUrl
+    ? new URL(safeCheckoutUrl).hostname.includes("sandbox")
+    : false;
   const amount = details.amount ?? orderTotal;
   const isPaid = paymentStatus === "PAID";
   const needsRetry = paymentStatus === "FAILED" || paymentStatus === "UNPAID";
@@ -244,7 +253,25 @@ export function PaymentPanel({
             </div>
           ) : null}
 
-          {safeCheckoutUrl && details.qrUrl !== safeCheckoutUrl ? (
+          {hasSepayForm && safeCheckoutUrl ? (
+            <div className="mt-4">
+              <Button
+                variant="primary"
+                onClick={() => submitSepayCheckoutForm(safeCheckoutUrl, formFields)}
+              >
+                Mở cổng thanh toán SePay
+              </Button>
+              <p className="mt-2 text-xs text-[#7A6658]">
+                Mở trang thanh toán SePay ở tab mới. Trạng thái đơn tại đây tự cập nhật sau khi
+                thanh toán.
+              </p>
+              {isSandboxCheckout ? (
+                <p className="mt-1 text-xs text-[#7A6658]">
+                  Chế độ Sandbox (thử nghiệm — không trừ tiền thật)
+                </p>
+              ) : null}
+            </div>
+          ) : safeCheckoutUrl && details.qrUrl !== safeCheckoutUrl ? (
             <p className="mt-3 text-xs text-[#7A6658]">
               <a
                 href={safeCheckoutUrl}

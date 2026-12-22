@@ -1,4 +1,5 @@
 export { orderApi } from "./orderApi";
+export { submitSepayCheckoutForm } from "./sepayRedirect";
 export {
   getOrderStatusMeta,
   getPaymentStatusMeta,
