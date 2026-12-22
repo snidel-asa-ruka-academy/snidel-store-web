@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { MotionConfig } from "motion/react";
 import { Layout } from "@/components/layout/Layout";
@@ -7,6 +7,8 @@ import { AuthModal } from "@/components/auth/AuthModal";
 import { VoiceStylistDrawer } from "@/components/voice/VoiceStylistDrawer";
 import { ToastHost } from "@/components/ui/ToastHost";
 import { LiquidDropOverlay } from "@/components/ui/LiquidDropOverlay";
+import { useEditionRippleStore } from "@/features/catalog/editionRippleStore";
+import { useEditionStore } from "@/features/catalog/editionStore";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
@@ -28,6 +30,11 @@ function RouteFallback() {
 }
 
 export default function App() {
+  const ripple = useEditionRippleStore((s) => s.event);
+  const editionCode = useEditionStore((s) => s.editionCode);
+  useEffect(() => {
+    document.documentElement.dataset.edition = editionCode;
+  }, [editionCode]);
   return (
     <MotionConfig reducedMotion="user">
       <Routes>
@@ -104,7 +111,7 @@ export default function App() {
       <AuthModal />
       <VoiceStylistDrawer />
       <ToastHost />
-      <LiquidDropOverlay event={null} />
+      <LiquidDropOverlay event={ripple} />
     </MotionConfig>
   );
 }

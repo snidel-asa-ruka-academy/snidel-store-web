@@ -68,7 +68,7 @@ export function Field({
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-xs text-[#9F2D37]">
+        <p id={errorId} className="text-xs text-[#9F2D37]">
           {error}
         </p>
       ) : null}

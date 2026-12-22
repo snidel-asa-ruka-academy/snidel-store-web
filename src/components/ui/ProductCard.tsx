@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import { formatVnd } from "@/lib/format";
-import { formatEditDisplay, resolveProductImage } from "@/features/catalog";
+import { formatEditDisplay, resolveProductImage, resolveProductModeImage } from "@/features/catalog";
 import type { ProductSummary } from "@/types/api";
 import { Badge } from "./Badge";
 
@@ -32,10 +32,11 @@ export const ProductCard = memo(function ProductCard({
     product.primaryImageUrl,
     product.editionCode,
   );
-  const secondarySrc = resolveProductImage(
+  const secondarySrc = resolveProductModeImage(
     product.slug,
-    undefined,
+    product.primaryImageUrl,
     product.editionCode,
+    "product",
   );
   const showSecondary = hovered && secondarySrc !== primarySrc;
   const displaySrc = viewMode === "product" ? secondarySrc : primarySrc;

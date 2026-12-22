@@ -16,7 +16,7 @@ export interface ProductQueryParams {
   maxPrice?: number;
   page?: number;
   size?: number;
-  sort?: "createdAt,desc" | "price,asc" | "price,desc";
+  sort?: "createdAt,desc" | "basePrice,asc" | "basePrice,desc";
 }
 
 export function buildProductsQueryString(params?: ProductQueryParams): string {

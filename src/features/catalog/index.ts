@@ -9,6 +9,7 @@ export {
   isPlaceholderImageUrl,
   resolveProductGallery,
   resolveProductImage,
+  resolveProductModeImage,
   type ResolvedGalleryItem,
 } from "./media";
 export {

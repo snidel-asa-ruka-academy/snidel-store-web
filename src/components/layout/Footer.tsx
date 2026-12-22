@@ -17,10 +17,10 @@ const FOOTER_COLUMNS: {
   {
     heading: "Bộ sưu tập",
     links: [
-      { label: "1023 · MY SELECT", to: "/shop?edition=1023" },
-      { label: "1201 · HOLIDAY EDITION", to: "/shop?edition=1201" },
-      { label: "ASA EDIT", to: "/shop?edit=ASA_EDIT" },
-      { label: "RUKA EDIT", to: "/shop?edit=RUKA_EDIT" },
+      { label: "1023 · MY SELECT", to: "/shop?editionCode=1023" },
+      { label: "1201 · HOLIDAY EDITION", to: "/shop?editionCode=1201" },
+      { label: "ASA EDIT", to: "/shop?editLabel=ASA_EDIT" },
+      { label: "RUKA EDIT", to: "/shop?editLabel=RUKA_EDIT" },
     ],
   },
   {
@@ -42,7 +42,7 @@ export function Footer() {
     <footer className="border-t border-[#D4C9BC]/70 bg-[#FAF7F2]">
       <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-10 lg:px-14">
         <div>
-          <p className="font-display text-3xl font-medium tracking-[0.12em] text-[#1F1B1A] uppercase">
+          <p className="whitespace-nowrap font-display text-2xl font-medium tracking-[0.12em] text-[#1F1B1A] uppercase xl:text-[1.65rem]">
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
           </p>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#7A6658]">

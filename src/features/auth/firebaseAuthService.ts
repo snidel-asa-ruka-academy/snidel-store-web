@@ -19,6 +19,8 @@ import { authApi } from "./authApi";
 import { useAuthStore, type AuthFirebaseUserSnapshot } from "./authStore";
 
 let inFlightSync: { uid: string; promise: Promise<UserProfile> } | null = null;
+const EMAIL_CONFLICT_MESSAGE = "Email này đã được gắn với một tài khoản khác trên hệ thống (ví dụ tài khoản Admin/Staff hoặc phương thức đăng nhập khác). Vui lòng dùng email khách hàng khác hoặc liên hệ hỗ trợ.";
+let failedSyncUid: { uid: string; at: number; message: string } | null = null;
 
 export function toFirebaseSnapshot(user: User): AuthFirebaseUserSnapshot {
   return {
@@ -39,6 +41,11 @@ function getFirebaseErrorCode(error: unknown): string | null {
 
 export function mapFirebaseAuthError(error: unknown): string {
   if (isApiError(error)) {
+    if (error.code === "EMAIL_CONFLICT" || error.status === 409) {
+      return error.detail && error.detail.trim().length > 0 && error.detail !== error.title
+        ? error.detail
+        : EMAIL_CONFLICT_MESSAGE;
+    }
     return error.detail;
   }
 
@@ -92,6 +99,10 @@ export async function syncFirebaseUserWithBackend(
   store.setFirebaseUser(toFirebaseSnapshot(user));
   store.setLockedMessage(null);
 
+  if (failedSyncUid?.uid === user.uid && Date.now() - failedSyncUid.at < 30_000) {
+    throw new Error(failedSyncUid.message);
+  }
+
   if (inFlightSync && inFlightSync.uid === user.uid) {
     return inFlightSync.promise;
   }
@@ -108,6 +119,15 @@ export async function syncFirebaseUserWithBackend(
     })
     .catch((err) => {
       useAuthStore.getState().setSyncing(false);
+      if (isApiError(err) && (err.code === "EMAIL_CONFLICT" || err.status === 409)) {
+        const message = mapFirebaseAuthError(err);
+        failedSyncUid = { uid: user.uid, at: Date.now(), message };
+        const auth = getFirebaseAuth();
+        if (auth) void firebaseSignOut(auth).catch(() => undefined);
+        useAuthStore.getState().clearSession();
+        useAuthStore.getState().setInitialized(true);
+        throw new Error(message);
+      }
       throw err;
     })
     .finally(() => {

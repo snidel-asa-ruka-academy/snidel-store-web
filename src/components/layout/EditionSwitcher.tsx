@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { EDITION_LIST, type EditionId } from "@/data/capsule";
 import type { DropOrigin } from "@/components/ui/LiquidDropOverlay";
 import { useEditionStore } from "@/features/catalog/editionStore";
+import { switchEditionWithWaterDrop } from "@/features/catalog/editionRippleStore";
 
 interface EditionSwitcherProps {
   editionId?: EditionId;
@@ -25,7 +26,6 @@ export function EditionSwitcher({
   const uid = useId();
   const isNav = variant === "nav";
   const storedEdition = useEditionStore((s) => s.editionCode);
-  const setStoredEdition = useEditionStore((s) => s.setEditionCode);
   const activeEdition = editionId ?? (storedEdition as EditionId);
 
   const handleSelect = (e: MouseEvent<HTMLButtonElement>, id: EditionId) => {
@@ -34,8 +34,7 @@ export function EditionSwitcher({
     const origin: DropOrigin = hasPointer
       ? { x: e.clientX, y: e.clientY }
       : { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    setStoredEdition(id);
-    onChange?.(id, origin);
+    switchEditionWithWaterDrop(id, origin, () => onChange?.(id, origin));
   };
 
   return (

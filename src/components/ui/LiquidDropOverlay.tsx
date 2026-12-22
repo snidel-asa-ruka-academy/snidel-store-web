@@ -34,7 +34,7 @@ export function LiquidDropOverlay({ event }: LiquidDropOverlayProps) {
     >
       <AnimatePresence>
         {event ? (
-          <div key={event.id} className="absolute inset-0">
+          <div key={event.id} className="pointer-events-none absolute inset-0">
             {event.fallbackWash ? (
               <motion.span
                 initial={{ scale: 0, opacity: 0.42 }}
@@ -50,7 +50,7 @@ export function LiquidDropOverlay({ event }: LiquidDropOverlayProps) {
                   marginTop: -event.radius,
                   background: `radial-gradient(circle, ${event.tintHex}55 0%, ${event.tintHex}24 52%, transparent 74%)`,
                 }}
-                className="absolute rounded-full will-change-transform"
+                className="pointer-events-none absolute rounded-full will-change-transform"
               />
             ) : null}
 
@@ -70,7 +70,7 @@ export function LiquidDropOverlay({ event }: LiquidDropOverlayProps) {
                 borderColor: event.tintHex,
                 boxShadow: `inset 0 0 28px ${event.tintHex}40, 0 0 18px rgba(250, 247, 242, 0.35)`,
               }}
-              className="animate-liquid-ring absolute rounded-full border-[1.5px] will-change-transform"
+              className="pointer-events-none animate-liquid-ring absolute rounded-full border-[1.5px] will-change-transform"
             />
 
             {/* Secondary trailing ripple */}
@@ -88,7 +88,7 @@ export function LiquidDropOverlay({ event }: LiquidDropOverlayProps) {
                 marginTop: -event.radius,
                 borderColor: 'rgba(250, 247, 242, 0.72)',
               }}
-              className="animate-liquid-ring absolute rounded-full border will-change-transform"
+              className="pointer-events-none animate-liquid-ring absolute rounded-full border will-change-transform"
             />
           </div>
         ) : null}

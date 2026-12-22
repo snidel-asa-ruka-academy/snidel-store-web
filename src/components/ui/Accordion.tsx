@@ -41,6 +41,8 @@ export function Accordion({
         id={panelId}
         role="region"
         aria-labelledby={buttonId}
+        aria-hidden={!open}
+        inert={!open}
         className="grid transition-[grid-template-rows] duration-300 ease-out"
         style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
       >

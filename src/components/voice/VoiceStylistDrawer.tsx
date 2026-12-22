@@ -1,32 +1,483 @@
-import { Mic } from "lucide-react";
-import { EditorialDialog } from "@/components/ui/EditorialDialog";
-import { useVoiceDrawerStore } from "@/features/voice";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+import {
+  BadgeCheck,
+  Mic,
+  MicOff,
+  Send,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
+import { Badge, Button, EditorialDialog, Input } from "@/components/ui";
+import { useCart, useCartDrawerStore } from "@/features/cart";
+import { resolveProductImage, useEditionStore } from "@/features/catalog";
+import {
+  useVoiceDrawerStore,
+  useVoiceStylist,
+  type VoiceAddToCartAction,
+  type VoiceProductCard,
+} from "@/features/voice";
+import { formatVnd } from "@/lib/format";
+import { isApiError } from "@/types/problemDetail";
+
+function voiceStatusMessage(error: unknown): string {
+  if (isApiError(error)) {
+    if (error.status === 429) {
+      return "Bạn đã hỏi hơi nhanh. Vui lòng đợi một lát rồi thử lại.";
+    }
+    if (error.status === 503) {
+      return "Trợ lý Stylist AI hiện chưa sẵn sàng. Bạn có thể nhập câu hỏi bên dưới, hoặc thử lại sau ít phút.";
+    }
+    return error.detail;
+  }
+  return "Chưa kết nối được trợ lý giọng nói. Bạn vẫn có thể nhập câu hỏi bên dưới.";
+}
 
 export function VoiceStylistDrawer() {
+  const navigate = useNavigate();
+  const editionCode = useEditionStore((s) => s.editionCode);
   const isOpen = useVoiceDrawerStore((s) => s.isOpen);
-  const close = useVoiceDrawerStore((s) => s.close);
-  const open = useVoiceDrawerStore((s) => s.open);
+  const closeDrawer = useVoiceDrawerStore((s) => s.close);
+  const openDrawer = useVoiceDrawerStore((s) => s.open);
+  const openCart = useCartDrawerStore((s) => s.open);
+  const { addItem } = useCart();
+
+  const [draft, setDraft] = useState("");
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const voice = useVoiceStylist(editionCode, {
+    onOpenProduct: (slug) => {
+      closeDrawer();
+      navigate(`/products/${encodeURIComponent(slug)}`);
+    },
+    onAddToCart: async (action: VoiceAddToCartAction) => {
+      if (!action.variantId || action.availableStock <= 0) {
+        closeDrawer();
+        navigate(`/products/${encodeURIComponent(action.slug)}`);
+        return {
+          ok: false,
+          message:
+            "Mẫu này vừa hết hàng hoặc chưa đủ thông tin để thêm thẳng vào giỏ. Mình đã mở trang sản phẩm để bạn chọn size phù hợp nhé.",
+        };
+      }
+      try {
+        await addItem({
+          variantId: action.variantId,
+          productId: action.productId,
+          productName: action.productName,
+          productSlug: action.slug,
+          sku: action.sku,
+          colorName: action.colorName,
+          colorHex: action.colorHex ?? null,
+          size: action.size,
+          imageUrl: action.imageUrl ?? null,
+          unitPrice: action.unitPrice,
+          quantity: action.quantity,
+          availableStock: action.availableStock,
+        });
+        return {
+          ok: true,
+          message: `Đã thêm ${action.productName} (${action.colorName} · ${action.size}) vào giỏ hàng.`,
+        };
+      } catch {
+        closeDrawer();
+        navigate(`/products/${encodeURIComponent(action.slug)}`);
+        return {
+          ok: false,
+          message:
+            "Không thêm trực tiếp vào giỏ được lúc này. Mình đã mở trang sản phẩm để bạn hoàn tất bước chọn size nhé.",
+        };
+      }
+    },
+  });
+
+  const {
+    status,
+    loadingStatus,
+    statusError,
+    state,
+    messages,
+    error,
+    startRecording,
+    stopAndSendRecording,
+    submitText,
+    stopAll,
+    pendingOpenAction,
+    actionFeedback,
+    dismissActionFeedback,
+    cancelPendingAction,
+    confirmPendingActionNow,
+    loadStatus,
+  } = voice;
+
+  useEffect(() => {
+    if (!pendingOpenAction) {
+      setCountdown(null);
+      return;
+    }
+    setCountdown(3);
+    const interval = window.setInterval(() => {
+      setCountdown((current) => {
+        if (current === null) return null;
+        return current > 0 ? current - 1 : 0;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [pendingOpenAction]);
+
+  useEffect(() => {
+    const element = listRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [messages, isOpen]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 80);
+      return () => window.clearTimeout(timer);
+    }
+    stopAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  const isBusy = state === "processing";
+  const isRecording = state === "recording";
+  const isSpeaking = state === "speaking";
+  const statusText = useMemo(() => {
+    if (loadingStatus) return "Đang kiểm tra kết nối…";
+    if (statusError) return voiceStatusMessage(statusError);
+    if (!status) return "Chưa kết nối được trợ lý giọng nói.";
+    if (!status.enabled) return "Trợ lý giọng nói hiện chưa được bật.";
+    if (!status.llmConfigured || !status.ttsConfigured) {
+      return "Trợ lý hiện chỉ hỗ trợ một phần. Bạn có thể nhập câu hỏi bên dưới.";
+    }
+    if (!status.sttConfigured) return "Sẵn sàng qua ô nhập chữ. Micro có thể không dùng được.";
+    return "Sẵn sàng hỗ trợ bạn";
+  }, [loadingStatus, status, statusError]);
+
+  const showStatusAlert = Boolean(statusError && isApiError(statusError) && statusError.status === 429);
+
+  async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text || isBusy) return;
+    setDraft("");
+    await submitText(text);
+  }
+
+  async function handleMicToggle() {
+    if (isBusy) return;
+    if (isRecording) {
+      await stopAndSendRecording();
+      return;
+    }
+    if (isSpeaking) {
+      stopAll();
+      return;
+    }
+    await startRecording();
+  }
+
+  function handleOpenProduct(slug: string) {
+    stopAll();
+    closeDrawer();
+    navigate(`/products/${encodeURIComponent(slug)}`);
+  }
+
+  function handleViewCart() {
+    dismissActionFeedback();
+    closeDrawer();
+    openCart();
+  }
+
+  const micLabel = isRecording
+    ? "Dừng thu và gửi"
+    : isSpeaking
+      ? "Ngắt trợ lý đang nói"
+      : isBusy
+        ? "Đang xử lý câu hỏi"
+        : "Nói chuyện với trợ lý";
+
+  const micDisabled = isBusy;
 
   if (!isOpen) {
     return (
-      <button
-        type="button"
-        onClick={open}
-        aria-label="Mở trợ lý thời trang giọng nói"
-        className="fixed right-4 bottom-20 z-[60] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#1F1B1A] text-[#FAF7F2] shadow-[0_10px_28px_-10px_rgba(31,27,26,0.4)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] sm:right-6"
-      >
-        <Mic className="h-5 w-5" aria-hidden="true" />
-      </button>
+      <div className="fixed right-5 bottom-24 z-40 md:bottom-5 flex flex-col items-end gap-2">
+        <span role="status" className="sr-only">
+          {state === "idle" ? "Trợ lý Stylist AI đang đóng" : `Trợ lý đang ${state}`}
+        </span>
+        <button
+          type="button"
+          onClick={openDrawer}
+          aria-label="Mở trợ lý thời trang Stylist AI"
+          aria-haspopup="dialog"
+          className="flex h-12 cursor-pointer items-center gap-2 rounded-full border border-[#FAF7F2]/30 bg-[#1F1B1A] px-4 text-[#FAF7F2] shadow-[0_10px_28px_-12px_rgba(31,27,26,0.45)] transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] motion-reduce:transform-none"
+        >
+          <Mic className="h-5 w-5" aria-hidden="true" />
+          <span className="text-[11px] font-semibold tracking-[0.14em] uppercase">Stylist AI</span>
+          {state !== "idle" ? (
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#EBC8CF]" />
+          ) : null}
+        </button>
+      </div>
     );
   }
 
   return (
-    <EditorialDialog open={isOpen} onClose={close} variant="sheet-right" label="Trợ lý giọng nói">
-      <div className="flex h-full flex-col p-6">
-        <h2 className="font-display text-2xl text-[#1F1B1A] italic">AI Voice Stylist</h2>
-        <p className="mt-3 text-sm text-[#7A6658]">
-          Trợ lý giọng nói sẽ được hoàn thiện trong đợt triển khai tiếp theo.
-        </p>
+    <EditorialDialog open={isOpen} onClose={closeDrawer} variant="sheet-right" label="Trợ lý Stylist AI">
+      <div className="flex h-full flex-col bg-[#FAF7F2] text-[#1F1B1A]">
+        <div className="border-b border-[#D4C9BC] px-5 py-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-[#7A6658] uppercase">
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                AI Voice Stylist
+              </p>
+              <h2 className="mt-1 font-display text-3xl italic">Trợ lý Stylist AI</h2>
+            </div>
+            <button
+              type="button"
+              onClick={closeDrawer}
+              aria-label="Đóng trợ lý"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4C9BC] bg-white text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <p role={showStatusAlert ? "alert" : "status"} className="mt-2 text-[13px] leading-relaxed text-[#7A6658]">
+            {statusText}
+            {statusError && !showStatusAlert ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() => void loadStatus()}
+                  className="cursor-pointer font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  Thử kết nối lại
+                </button>
+              </>
+            ) : null}
+            {showStatusAlert ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() => void loadStatus()}
+                  className="cursor-pointer font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  Thử lại sau ít phút
+                </button>
+              </>
+            ) : null}
+          </p>
+
+          {loadingStatus ? (
+            <div aria-busy="true" className="mt-3 h-3 w-40 rounded-full bg-[#EAE1D5]" />
+          ) : null}
+        </div>
+
+        <div ref={listRef} className="flex-1 overflow-y-auto px-5 py-4" aria-label="Hội thoại với trợ lý">
+          {messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-2 py-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1F1B1A] text-[#FAF7F2]">
+                <Mic className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <p className="mt-4 font-display text-2xl italic">Mình giúp bạn chọn một bộ thật vừa ý nhé</p>
+              <p className="mt-2 max-w-xs text-sm leading-relaxed text-[#7A6658]">
+                Hãy nói điều bạn đang tìm, ví dụ “tìm váy tweed thanh lịch cho tiệc tối”, hoặc gõ câu hỏi ở ô bên dưới.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {messages.map((message) => (
+                <div key={message.id} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                  <div
+                    className={`max-w-[88%] ${
+                      message.role === "user"
+                        ? "bg-[#1F1B1A] text-[#FAF7F2]"
+                        : "border border-[#D4C9BC] bg-white text-[#1F1B1A]"
+                    } rounded-sm px-4 py-3`}
+                  >
+                    <p className="text-[11px] font-semibold tracking-[0.16em] uppercase opacity-70">
+                      {message.role === "user" ? "Bạn" : "Stylist AI"}
+                    </p>
+                    <p className="mt-1.5 text-sm leading-relaxed whitespace-pre-wrap">{message.content}</p>
+
+                    {message.role === "assistant" && message.products && message.products.length > 0 ? (
+                      <ul className="mt-3 flex flex-col gap-2" aria-label="Sản phẩm được gợi ý">
+                        {message.products.map((product: VoiceProductCard) => (
+                          <li key={product.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenProduct(product.slug)}
+                              className="flex w-full cursor-pointer items-center gap-3 border border-[#D4C9BC] bg-[#FAF7F2] px-3 py-2.5 text-left transition-colors hover:border-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                            >
+                              <img
+                                src={resolveProductImage(product.name, product.primaryImageUrl, product.editionCode)}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="h-14 w-11 shrink-0 rounded-sm bg-[#F3EDE4] object-cover"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-medium text-[#1F1B1A]">{product.name}</span>
+                                <span className="mt-0.5 block text-[13px] text-[#7A6658]">{formatVnd(product.basePrice)}</span>
+                                <span className="mt-1.5 block">
+                                  <Badge label={product.inStock ? "Còn hàng" : "Hết hàng"} tone={product.inStock ? "mint" : "cream"} />
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+
+              {state === "processing" ? (
+                <p role="status" className="text-[13px] text-[#7A6658]">
+                  Stylist đang suy nghĩ…
+                </p>
+              ) : null}
+              {state === "recording" ? (
+                <p role="status" className="text-[13px] text-[#7A6658]">
+                  Đang lắng nghe… Hãy nói điều bạn đang tìm.
+                </p>
+              ) : null}
+              {state === "speaking" ? (
+                <p role="status" className="text-[13px] text-[#7A6658]">
+                  Stylist đang trả lời. Bạn có thể bấm micro để ngắt và nói tiếp.
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        {pendingOpenAction ? (
+          <div role="status" className="mx-5 mb-3 border border-[#D4C9BC] bg-[#F3EDE4] px-4 py-3">
+            <p className="text-sm text-[#1F1B1A]">
+              Mình sẽ mở <span className="font-semibold">{pendingOpenAction.productName}</span> cho bạn xem
+              {countdown !== null ? ` sau ${countdown} giây` : ""}.
+            </p>
+            <div className="mt-3 flex gap-3">
+              <Button type="button" variant="primary" onClick={confirmPendingActionNow}>
+                Mở ngay
+              </Button>
+              <Button type="button" variant="ghost" onClick={cancelPendingAction}>
+                Hủy
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {actionFeedback ? (
+          <div
+            role="status"
+            className={`mx-5 mb-3 flex items-start gap-3 border px-4 py-3 ${
+              actionFeedback.kind === "success"
+                ? "border-[#2D6A4F]/30 bg-[#CDE0D5]/50 text-[#1F1B1A]"
+                : "border-[#9F2D37]/30 bg-[#EBC8CF]/40 text-[#1F1B1A]"
+            }`}
+          >
+            {actionFeedback.kind === "success" ? (
+              <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#2D6A4F]" aria-hidden="true" />
+            ) : (
+              <MicOff className="mt-0.5 h-4 w-4 shrink-0 text-[#9F2D37]" aria-hidden="true" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-relaxed">{actionFeedback.text}</p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {actionFeedback.canViewCart ? (
+                  <button
+                    type="button"
+                    onClick={handleViewCart}
+                    className="cursor-pointer text-[13px] font-semibold text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                  >
+                    Xem giỏ hàng
+                  </button>
+                ) : null}
+                {actionFeedback.slug ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenProduct(actionFeedback.slug!)}
+                    className="cursor-pointer text-[13px] font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                  >
+                    Xem sản phẩm
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={dismissActionFeedback}
+                  className="cursor-pointer text-[13px] text-[#7A6658] underline-offset-4 hover:text-[#1F1B1A] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  Đóng thông báo
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <div role="alert" className="mx-5 mb-3 border border-[#9F2D37]/30 bg-[#EBC8CF]/30 px-4 py-3">
+            <p className="text-sm leading-relaxed text-[#9F2D37]">{error}</p>
+          </div>
+        ) : null}
+
+        <form onSubmit={handleTextSubmit} className="border-t border-[#D4C9BC] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleMicToggle()}
+              disabled={micDisabled}
+              aria-label={micLabel}
+              aria-pressed={isRecording}
+              className={`flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] disabled:cursor-not-allowed disabled:opacity-50 ${
+                isRecording
+                  ? "border-[#9F2D37] bg-[#9F2D37] text-[#FAF7F2] motion-safe:animate-pulse motion-reduce:animate-none"
+                  : isSpeaking
+                    ? "border-[#1F1B1A] bg-[#1F1B1A] text-[#FAF7F2]"
+                    : "border-[#1F1B1A] bg-[#1F1B1A] text-[#FAF7F2] hover:bg-[#7A6658]"
+              }`}
+            >
+              {isRecording ? (
+                <Square className="h-4 w-4" aria-hidden="true" />
+              ) : isSpeaking ? (
+                <Square className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Mic className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+            <div className="min-w-0 flex-1">
+              <Input
+                ref={inputRef}
+                type="text"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Nhập câu hỏi cho Stylist…"
+                aria-label="Nhập câu hỏi cho trợ lý"
+                disabled={isBusy}
+              />
+            </div>
+            <Button type="submit" variant="primary" disabled={!draft.trim() || isBusy} className="shrink-0 px-4" aria-label="Gửi câu hỏi">
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">Gửi</span>
+            </Button>
+          </div>
+          <p className="mt-2 text-[12px] leading-relaxed text-[#7A6658]">
+            {isRecording
+              ? "Đang thu âm. Bấm lại nút micro để dừng và gửi."
+              : isSpeaking
+                ? "Bấm micro để ngắt trợ lý đang nói rồi nói tiếp (barge-in)."
+                : isBusy
+                  ? "Đang xử lý…"
+                  : "Không có micro vẫn dùng ô nhập chữ này để trò chuyện trọn vẹn."}
+          </p>
+        </form>
       </div>
     </EditorialDialog>
   );

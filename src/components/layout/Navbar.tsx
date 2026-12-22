@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Menu, Search, User, X } from "lucide-react";
 import { EditionSwitcher } from "./EditionSwitcher";
 import { SearchOverlay } from "./SearchOverlay";
@@ -18,6 +18,8 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -69,7 +71,7 @@ export function Navbar() {
   return (
     <>
       <header
-        className={`fixed top-0 right-0 left-0 z-50 border-b transition-[background-color,border-color,padding] duration-300 ${
+        className={`edition-navbar fixed top-0 right-0 left-0 z-50 border-b transition-[background-color,border-color,padding] duration-300 ${
           scrolled
             ? "border-[#D4C9BC]/70 bg-[#FAF7F2]/90 px-5 py-3 backdrop-blur-xl md:px-10 lg:px-14"
             : "border-transparent bg-transparent px-5 py-5 md:px-10 md:py-6 lg:px-14"
@@ -87,7 +89,15 @@ export function Navbar() {
                 </li>
               ))}
             </ul>
-            <EditionSwitcher variant="nav" onChange={handleEditionChange} />
+            <EditionSwitcher variant="nav" onChange={(id, origin) => {
+              handleEditionChange(id, origin);
+              if (location.pathname === "/shop") {
+                const next = new URLSearchParams(searchParams);
+                next.set("editionCode", id);
+                next.delete("page");
+                setSearchParams(next);
+              }
+            }} />
           </nav>
 
           {/* Mobile left: search */}
@@ -109,7 +119,7 @@ export function Navbar() {
           <Link
             to="/"
             aria-label="SNIDEL × ASA & RUKA — Trang chủ"
-            className="shrink-0 font-display text-[1.35rem] font-medium tracking-[0.12em] uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current md:text-[1.65rem]"
+            className="shrink-0 whitespace-nowrap font-display text-2xl font-medium tracking-[0.12em] uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current xl:text-[1.65rem]"
           >
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
           </Link>
@@ -199,6 +209,12 @@ export function Navbar() {
               variant="nav"
               onChange={(id, origin) => {
                 handleEditionChange(id, origin);
+                if (location.pathname === "/shop") {
+                  const next = new URLSearchParams(searchParams);
+                  next.set("editionCode", id);
+                  next.delete("page");
+                  setSearchParams(next);
+                }
                 setMobileOpen(false);
               }}
               className="w-full justify-between"

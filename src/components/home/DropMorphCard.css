@@ -1,0 +1,477 @@
+.rmc-card {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  contain: layout paint;
+  isolation: isolate;
+  background: #faf7f2;
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  box-shadow:
+    0 24px 52px -28px rgba(31, 27, 26, 0.28),
+    0 0 0 1px rgba(31, 27, 26, 0.08);
+}
+
+.rmc-card *,
+.rmc-card *::before,
+.rmc-card *::after {
+  box-sizing: border-box;
+}
+
+.rmc-card img {
+  max-width: none;
+}
+
+.rmc-card:focus-visible {
+  box-shadow:
+    0 24px 52px -28px rgba(31, 27, 26, 0.28),
+    0 0 0 2px #9e5a69;
+}
+
+.rmc-ghost {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.rmc-ghost-a {
+  padding: 20px 20px 20px;
+  container-type: inline-size;
+}
+
+.rmc-ghost-a .rmc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rmc-ghost-a .rmc-headtxt {
+  flex: 1;
+  min-width: 0;
+}
+
+.rmc-ghost-a .rmc-gstats {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.rmc-ghost-a .rmc-gstat {
+  padding: 0 8px 0 12px;
+}
+
+.rmc-ghost-a .rmc-gstat:first-child {
+  padding-left: 0;
+}
+
+.rmc-ghost-b {
+  padding: 7px;
+  container-type: inline-size;
+}
+
+.rmc-ghost-b .rmc-gframe {
+  flex: 1 1 auto;
+  min-height: 96px;
+}
+
+.rmc-ghost-b .rmc-body {
+  flex: none;
+  padding: 14px 12px 10px 12px;
+}
+
+.rmc-ghost-b .rmc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+
+.rmc-ghost-b .rmc-gstats {
+  display: flex;
+  gap: 14px;
+}
+
+.rmc-ghost-b .rmc-gbtn {
+  margin-left: auto;
+}
+
+.rmc-t {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.12;
+}
+
+.rmc-a {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-top: 3px;
+}
+
+.rmc-ghost-b .rmc-a {
+  margin-top: 4px;
+}
+
+.rmc-syn {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 12px 0 0;
+  color: #4a4340;
+  font-weight: 400;
+}
+
+.rmc-gs {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.rmc-sv {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rmc-sl {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+
+.rmc-gbtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.rmc-ghost-a .rmc-gbtn {
+  height: 36px;
+  padding: 0 18px;
+}
+
+.rmc-ghost-b .rmc-gbtn {
+  height: 40px;
+  padding: 0 18px;
+}
+
+.rmc-live {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.rmc-ink > span {
+  display: block;
+}
+
+.rmc-ink > .rmc-inkd {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+
+.rmc-inkl .rmc-t,
+.rmc-inkl .rmc-sv {
+  color: #faf7f2;
+}
+
+.rmc-inkd .rmc-t,
+.rmc-inkd .rmc-sv {
+  color: #1f1b1a;
+}
+
+.rmc-inkl .rmc-a {
+  color: rgba(250, 247, 242, 0.82);
+}
+
+.rmc-inkd .rmc-a {
+  color: #7a6658;
+}
+
+.rmc-inkl .rmc-sl {
+  color: rgba(250, 247, 242, 0.72);
+}
+
+.rmc-inkd .rmc-sl {
+  color: #7a6658;
+}
+
+.rmc-div {
+  background: rgba(250, 247, 242, 0.32);
+}
+
+.rmc-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  background: #f3ede4;
+  z-index: 0;
+}
+
+.rmc-slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.rmc-slide--model {
+  object-position: 50% 15%;
+}
+
+.rmc-slide--product {
+  object-position: 50% 50%;
+}
+
+.rmc-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(20, 17, 16, 0.56) 0%,
+    rgba(20, 17, 16, 0) 32%,
+    rgba(20, 17, 16, 0) 56%,
+    rgba(20, 17, 16, 0.72) 100%
+  );
+}
+
+.rmc-ctl {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rmc-scene-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 201, 188, 0.9);
+  background: rgba(250, 247, 242, 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #1f1b1a;
+  pointer-events: none;
+}
+
+.rmc-scene-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.rmc-arrow {
+  position: absolute;
+  top: 50%;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 999px;
+  border: 1px solid rgba(31, 27, 26, 0.22);
+  background: rgba(250, 247, 242, 0.76);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #1f1b1a;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.rmc-arrow:hover {
+  background: rgba(250, 247, 242, 0.96);
+  border-color: rgba(31, 27, 26, 0.48);
+}
+
+.rmc-arrow svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.rmc-dots {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(31, 27, 26, 0.26);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.rmc-dot {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.rmc-dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(250, 247, 242, 0.5);
+  transition: background-color 0.3s;
+}
+
+.rmc-dot[aria-current='true']::before {
+  background: #faf7f2;
+}
+
+.rmc-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: none;
+  z-index: 3;
+}
+
+.rmc-btn > .rmc-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(250, 247, 242, 0.18);
+  box-shadow:
+    inset 0 0 0 1px rgba(250, 247, 242, 0.38),
+    inset 0 1px 0 rgba(250, 247, 242, 0.34);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+.rmc-btn > .rmc-solid {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #faf7f2 0%, #eae1d5 100%);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 0 1px rgba(31, 27, 26, 0.14);
+}
+
+.rmc-btn > .rmc-bl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.rmc-btn > .rmc-bl-l {
+  color: #faf7f2;
+}
+
+.rmc-btn > .rmc-bl-d {
+  color: #1f1b1a;
+}
+
+.rmc-btn:focus-visible,
+.rmc-arrow:focus-visible,
+.rmc-dot:focus-visible {
+  outline: 2px solid #9e5a69;
+  outline-offset: 2px;
+}
+
+.rmc-btnshadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: 0 10px 22px -8px rgba(31, 27, 26, 0.32);
+  z-index: 2;
+}
+
+/* Narrow cards: stats size to their content, and the light face puts the button on its own row. */
+@container (max-width: 340px) {
+  .rmc-ghost-a .rmc-gstats {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+  .rmc-ghost-a .rmc-gstat {
+    padding: 0 0 0 8px;
+  }
+}
+
+@container (max-width: 380px) {
+  .rmc-ghost-b .rmc-gbtn {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}

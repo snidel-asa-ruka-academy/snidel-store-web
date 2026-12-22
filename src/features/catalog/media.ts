@@ -1,6 +1,7 @@
 import type { ProductImage } from "@/types/api";
 
 export type EditionCode = "1023" | "1201";
+export type ProductImageMode = "model" | "product";
 
 const FALLBACK_BY_EDITION: Record<EditionCode, string[]> = {
   "1023": [
@@ -23,8 +24,20 @@ const FALLBACK_BY_KEYWORD: { keywords: string[]; edition: EditionCode; index: nu
   { keywords: ["down", "ivory", "coat"], edition: "1201", index: 2 },
   { keywords: ["tulle", "gown", "botanical"], edition: "1201", index: 1 },
   { keywords: ["cardigan", "knit", "velvet"], edition: "1201", index: 1 },
-  { keywords: ["skirt", "satin"], edition: "1023", index: 1 },
+  { keywords: ["skirt", "satin"], edition: "1201", index: 0 },
 ];
+
+const PRODUCT_ONLY_BY_EDITION: Record<EditionCode, string[]> = {
+  "1023": ["/images/snidel-1023/product/stack-c-02.webp_a9cef670.png", "/images/snidel-1023/product/stack-b-01.webp_641e6565.png", "/images/snidel-1023/product/meets-05.webp_d32b3070.png", "/images/snidel-1023/product/meets-02.webp_f2caf24c.png"],
+  "1201": ["/images/snidel-1201/official-products/SWFC265068_c_003_L.jpg", "/images/snidel-1201/official-products/SWNT265121_c_089_L.jpg", "/images/snidel-1201/official-products/SWGB265629_c_035_L.jpg", "/images/snidel-1201/product-only/SWGS265620_c_058_L.jpg"],
+};
+
+export function resolveProductModeImage(slug: string, primaryImageUrl: string | null | undefined, editionCode: string | null | undefined, mode: ProductImageMode): string {
+  if (mode === "model") return resolveProductImage(slug, primaryImageUrl, editionCode);
+  const edition = inferEdition(slug, primaryImageUrl, editionCode);
+  const index = [...slug.toLowerCase()].reduce((sum, char) => sum + char.charCodeAt(0), 0) % PRODUCT_ONLY_BY_EDITION[edition].length;
+  return PRODUCT_ONLY_BY_EDITION[edition][index];
+}
 
 export function isPlaceholderImageUrl(url?: string | null): boolean {
   if (!url) return true;

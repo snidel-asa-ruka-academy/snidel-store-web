@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Info, Loader2, TriangleAlert, X } from "lucide-react";
 import { useToastStore, type ToastItem } from "@/lib/toastStore";
+import { useCartDrawerStore } from "@/features/cart";
 
 function ToastIcon({ kind }: { kind: ToastItem["kind"] }) {
   switch (kind) {
@@ -65,11 +66,13 @@ function ToastCard({ toast }: { toast: ToastItem }) {
   );
 }
 
-export function ToastHost() {
+export function ToastHost({ embedded = false }: { embedded?: boolean }) {
   const toasts = useToastStore((s) => s.toasts);
+  const cartOpen = useCartDrawerStore((s) => s.isOpen);
+  if (embedded ? !cartOpen : cartOpen) return null;
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-4 z-[130] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-6"
+      className={embedded ? "pointer-events-none absolute top-16 right-4 z-10 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2" : "pointer-events-none fixed right-4 bottom-4 z-[130] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-6"}
       aria-live="polite"
     >
       <AnimatePresence>
