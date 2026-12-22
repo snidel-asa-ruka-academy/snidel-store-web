@@ -1,6 +1,5 @@
 import { ApiError, type ProblemDetail } from "@/types/problemDetail";
 import { getFirebaseIdToken } from "./firebase";
-import { storage } from "./storage";
 
 export interface ApiClientConfig {
   baseUrl?: string;
@@ -106,9 +105,7 @@ export function createApiClient(config: ApiClientConfig = {}, useRuntimeHandlers
     "https://snidel-store-api.onrender.com";
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
   const getToken =
-    config.getToken ??
-    (async (forceRefresh = false) =>
-      (await getFirebaseIdToken(forceRefresh)) ?? storage.getAccessToken());
+    config.getToken ?? (async (forceRefresh = false) => getFirebaseIdToken(forceRefresh));
   const fetchFn = config.fetchFn ?? fetch;
 
   async function request<T>(

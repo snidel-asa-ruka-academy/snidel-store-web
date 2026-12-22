@@ -18,6 +18,35 @@ export interface SePayPaymentDetails {
   amount?: number | null;
 }
 
+const PAYMENT_HOSTS = new Set(["pay.sepay.vn", "pay-sandbox.sepay.vn", "qr.sepay.vn", "img.vietqr.io"]);
+
+function isAllowedPaymentHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return PAYMENT_HOSTS.has(host) || host.endsWith(".sepay.vn") || host.endsWith(".vietqr.io");
+}
+
+export function validateQrUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== "https:") return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export function validateCheckoutUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw.trim());
+    if (url.protocol !== "https:") return null;
+    return isAllowedPaymentHost(url.hostname) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 export function extractSePayDetails(
   payment: PaymentSession | null | undefined,
   orderTotal: number,
@@ -38,8 +67,10 @@ export function extractSePayDetails(
   const amountRaw = pick("amount", "totalAmount", "sum");
   const parsedAmount = amountRaw ? Number(amountRaw) : Number.NaN;
 
+  const rawQrUrl = pick("qrUrl", "qr_url", "qrCodeUrl", "checkoutUrl") ?? payment.checkoutUrl ?? null;
+
   return {
-    qrUrl: pick("qrUrl", "qr_url", "qrCodeUrl", "checkoutUrl") ?? payment.checkoutUrl ?? null,
+    qrUrl: validateQrUrl(rawQrUrl),
     bankName: pick("bankName", "bank_name", "bank"),
     accountNumber: pick("accountNumber", "account_number", "accountNo", "stk"),
     accountName: pick("accountName", "account_name", "beneficiaryName"),
@@ -111,6 +142,7 @@ export function PaymentPanel({
   isRetrying,
 }: PaymentPanelProps) {
   const details = extractSePayDetails(payment, orderTotal, orderCode);
+  const safeCheckoutUrl = validateCheckoutUrl(payment.checkoutUrl);
   const amount = details.amount ?? orderTotal;
   const isPaid = paymentStatus === "PAID";
   const needsRetry = paymentStatus === "FAILED" || paymentStatus === "UNPAID";
@@ -212,12 +244,12 @@ export function PaymentPanel({
             </div>
           ) : null}
 
-          {payment.checkoutUrl && details.qrUrl !== payment.checkoutUrl ? (
+          {safeCheckoutUrl && details.qrUrl !== safeCheckoutUrl ? (
             <p className="mt-3 text-xs text-[#7A6658]">
               <a
-                href={payment.checkoutUrl}
+                href={safeCheckoutUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-[#1F1B1A] underline underline-offset-4 hover:text-[#7A6658]"
               >
                 Mở trang thanh toán SePay

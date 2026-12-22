@@ -115,18 +115,30 @@ export function parseVoiceAction(raw: string | null): VoiceAction | undefined {
     return undefined;
   if (v.type === "OPEN_PRODUCT")
     return { type: "OPEN_PRODUCT", slug: v.slug, productName: v.productName };
+  if (v.type !== "ADD_TO_CART") return undefined;
+  const unitPrice = v.unitPrice;
+  const quantity = v.quantity;
+  const availableStock = v.availableStock;
+  const hasValidValueDomain =
+    typeof unitPrice === "number" &&
+    Number.isFinite(unitPrice) &&
+    unitPrice > 0 &&
+    typeof quantity === "number" &&
+    Number.isInteger(quantity) &&
+    quantity >= 1 &&
+    quantity <= 20 &&
+    typeof availableStock === "number" &&
+    Number.isFinite(availableStock) &&
+    availableStock >= quantity;
   if (
-    v.type !== "ADD_TO_CART" ||
     !Number.isFinite(v.productId) ||
     !Number.isFinite(v.variantId) ||
     typeof v.sku !== "string" ||
     typeof v.colorName !== "string" ||
     typeof v.size !== "string" ||
-    !Number.isFinite(v.unitPrice) ||
-    !Number.isFinite(v.quantity) ||
-    !Number.isFinite(v.availableStock)
+    !hasValidValueDomain
   )
-    return undefined;
+    return { type: "OPEN_PRODUCT", slug: v.slug, productName: v.productName };
   return v as unknown as VoiceAction;
 }
 

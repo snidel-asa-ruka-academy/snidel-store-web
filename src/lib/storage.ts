@@ -26,18 +26,6 @@ function safeRemove(key: string): void {
 }
 
 export const storage = {
-  getAccessToken(): string | null {
-    return safeGet(ACCESS_TOKEN_KEY);
-  },
-  setAccessToken(token: string): void {
-    safeSet(ACCESS_TOKEN_KEY, token);
-  },
-  getRefreshToken(): string | null {
-    return safeGet(REFRESH_TOKEN_KEY);
-  },
-  setRefreshToken(token: string): void {
-    safeSet(REFRESH_TOKEN_KEY, token);
-  },
   clearTokens(): void {
     safeRemove(ACCESS_TOKEN_KEY);
     safeRemove(REFRESH_TOKEN_KEY);
