@@ -1,0 +1,119 @@
+import type { ProductImage } from "@/types/api";
+
+export type EditionCode = "1023" | "1201";
+
+const FALLBACK_BY_EDITION: Record<EditionCode, string[]> = {
+  "1023": [
+    "/images/snidel-1023/pc-rail-01.webp",
+    "/images/snidel-1023/pc-rail-02.webp",
+    "/images/snidel-1023/meets-05.webp",
+  ],
+  "1201": [
+    "/images/snidel-1201/photo-2447-pc.webp",
+    "/images/snidel-1201/photo-2379-pc.webp",
+    "/images/snidel-1201/photo-2763-pc.webp",
+  ],
+};
+
+const FALLBACK_BY_KEYWORD: { keywords: string[]; edition: EditionCode; index: number }[] = [
+  { keywords: ["napoleon", "gobelin"], edition: "1023", index: 0 },
+  { keywords: ["fur", "16.5", "plush"], edition: "1023", index: 2 },
+  { keywords: ["ribbon", "pinafore", "lace"], edition: "1023", index: 1 },
+  { keywords: ["tweed", "sequin", "crystal"], edition: "1201", index: 0 },
+  { keywords: ["down", "ivory", "coat"], edition: "1201", index: 2 },
+  { keywords: ["tulle", "gown", "botanical"], edition: "1201", index: 1 },
+  { keywords: ["cardigan", "knit", "velvet"], edition: "1201", index: 1 },
+  { keywords: ["skirt", "satin"], edition: "1023", index: 1 },
+];
+
+export function isPlaceholderImageUrl(url?: string | null): boolean {
+  if (!url) return true;
+  return url.startsWith("https://snidel.com/assets/");
+}
+
+function inferEdition(
+  slugOrName: string,
+  imageUrl?: string | null,
+  editionCode?: string | null,
+): EditionCode {
+  if (editionCode === "1023" || editionCode === "1201") return editionCode;
+  const haystack = `${slugOrName} ${imageUrl ?? ""}`.toLowerCase();
+  if (haystack.includes("1023") || haystack.includes("my-select") || haystack.includes("my select")) {
+    return "1023";
+  }
+  if (haystack.includes("1201") || haystack.includes("holiday")) {
+    return "1201";
+  }
+  return "1023";
+}
+
+/**
+ * Resolve a single product image for web: real URL passes through,
+ * placeholder snidel.com/assets URLs map to a local editorial fallback.
+ */
+export function resolveProductImage(
+  slugOrName: string,
+  imageUrl?: string | null,
+  editionCode?: string | null,
+): string {
+  if (imageUrl && !isPlaceholderImageUrl(imageUrl)) {
+    return imageUrl;
+  }
+  const edition = inferEdition(slugOrName, imageUrl, editionCode);
+  const haystack = `${slugOrName} ${imageUrl ?? ""}`.toLowerCase();
+  for (const rule of FALLBACK_BY_KEYWORD) {
+    if (rule.keywords.some((k) => haystack.includes(k))) {
+      return FALLBACK_BY_EDITION[rule.edition][rule.index];
+    }
+  }
+  return FALLBACK_BY_EDITION[edition][0];
+}
+
+export interface ResolvedGalleryItem {
+  src: string;
+  altText?: string | null;
+  colorName?: string | null;
+  isPrimary: boolean;
+}
+
+/**
+ * Resolve a PDP gallery: real images first (sorted), otherwise local
+ * fallbacks for the inferred edition with the first image primary.
+ */
+export function resolveProductGallery(
+  slug: string,
+  images: ProductImage[],
+  editionCode?: string | null,
+): ResolvedGalleryItem[] {
+  const realImages = images
+    .filter((img) => !isPlaceholderImageUrl(img.imageUrl))
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  if (realImages.length > 0) {
+    return realImages.map((img) => ({
+      src: img.imageUrl,
+      altText: img.altText,
+      colorName: img.colorName,
+      isPrimary: img.isPrimary,
+    }));
+  }
+
+  const edition = inferEdition(slug, undefined, editionCode);
+  const fallbacks = FALLBACK_BY_EDITION[edition];
+  return fallbacks.map((src, idx) => ({
+    src,
+    altText: slug,
+    isPrimary: idx === 0,
+  }));
+}
+
+export function formatEditDisplay(
+  editionCode?: string | null,
+  editLabel?: string | null,
+): string | undefined {
+  const labelPart = editLabel ? editLabel.replace("_", " ") : undefined;
+  if (editionCode && labelPart) {
+    return `${editionCode} · ${labelPart}`;
+  }
+  return editionCode ?? labelPart ?? undefined;
+}

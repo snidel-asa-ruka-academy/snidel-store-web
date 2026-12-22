@@ -1,0 +1,123 @@
+import { memo, useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { Plus } from "lucide-react";
+import { formatVnd } from "@/lib/format";
+import { formatEditDisplay, resolveProductImage } from "@/features/catalog";
+import type { ProductSummary } from "@/types/api";
+import { Badge } from "./Badge";
+
+export type ProductCardViewMode = "model" | "product";
+
+export interface ProductCardProps {
+  product: ProductSummary;
+  /** "model" shows the primary image; "product" shows the edition fallback product shot. */
+  viewMode?: ProductCardViewMode;
+  quickAddSlot?: ReactNode;
+  onQuickAdd?: () => void;
+  className?: string;
+}
+
+export const ProductCard = memo(function ProductCard({
+  product,
+  viewMode = "model",
+  quickAddSlot,
+  onQuickAdd,
+  className = "",
+}: ProductCardProps) {
+  const [loaded, setLoaded] = useState(false);
+  const [hovered, setHovered] = useState(false);
+
+  const primarySrc = resolveProductImage(
+    product.slug,
+    product.primaryImageUrl,
+    product.editionCode,
+  );
+  const secondarySrc = resolveProductImage(
+    product.slug,
+    undefined,
+    product.editionCode,
+  );
+  const showSecondary = hovered && secondarySrc !== primarySrc;
+  const displaySrc = viewMode === "product" ? secondarySrc : primarySrc;
+
+  const editionTag = formatEditDisplay(product.editionCode, product.editLabel);
+
+  return (
+    <article
+      className={`group flex flex-col ${className}`}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <div className="relative overflow-hidden rounded-sm bg-[#F3EDE4]">
+        <Link
+          to={`/products/${product.slug}`}
+          aria-label={`Xem sản phẩm ${product.name}`}
+          className="block aspect-[3/4] w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+        >
+          <img
+            src={displaySrc}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setLoaded(true)}
+            className={`editorial-img h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${loaded ? "is-loaded" : ""} ${showSecondary ? "opacity-0" : ""}`}
+          />
+          {showSecondary ? (
+            <img
+              src={secondarySrc}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+              className="editorial-img is-loaded absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+            />
+          ) : null}
+        </Link>
+
+        {editionTag ? (
+          <div className="absolute top-2.5 left-2.5">
+            <Badge label={editionTag} tone={product.editionCode === "1201" ? "blush" : "sky"} />
+          </div>
+        ) : null}
+
+        {!product.inStock ? (
+          <div className="absolute top-2.5 right-2.5">
+            <Badge label="Hết hàng" tone="cream" />
+          </div>
+        ) : null}
+
+        {quickAddSlot ? (
+          <div className="absolute inset-x-0 bottom-0 translate-y-full transition-transform duration-250 ease-out group-hover:translate-y-0 group-focus-within:translate-y-0">
+            {quickAddSlot}
+          </div>
+        ) : null}
+
+        {onQuickAdd ? (
+          <button
+            type="button"
+            aria-label={`Thêm nhanh ${product.name} vào giỏ`}
+            onClick={onQuickAdd}
+            className="absolute right-2.5 bottom-2.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#1F1B1A] text-[#FAF7F2] transition-opacity duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] md:hidden"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+
+      <Link
+        to={`/products/${product.slug}`}
+        className="flex flex-col gap-1 px-0.5 pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+      >
+        {editionTag ? (
+          <span className="text-[10px] font-medium tracking-[0.14em] text-[#7A6658] uppercase">
+            {editionTag}
+          </span>
+        ) : null}
+        <span className="line-clamp-2 text-sm leading-snug text-[#1F1B1A]">{product.name}</span>
+        <span className="text-sm font-semibold text-[#1F1B1A] tabular-nums">
+          {formatVnd(product.basePrice)}
+        </span>
+      </Link>
+    </article>
+  );
+});

@@ -1,0 +1,110 @@
+import { Suspense, lazy } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { MotionConfig } from "motion/react";
+import { Layout } from "@/components/layout/Layout";
+import { CartDrawer } from "@/components/cart/CartDrawer";
+import { AuthModal } from "@/components/auth/AuthModal";
+import { VoiceStylistDrawer } from "@/components/voice/VoiceStylistDrawer";
+import { ToastHost } from "@/components/ui/ToastHost";
+import { LiquidDropOverlay } from "@/components/ui/LiquidDropOverlay";
+import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+
+const HomePage = lazy(() => import("@/pages/HomePage"));
+const LookbookPage = lazy(() => import("@/pages/LookbookPage"));
+const CatalogPage = lazy(() => import("@/pages/CatalogPage"));
+const ProductDetailPage = lazy(() => import("@/pages/ProductDetailPage"));
+const CheckoutPage = lazy(() => import("@/pages/CheckoutPage"));
+const OrderSuccessPage = lazy(() => import("@/pages/OrderSuccessPage"));
+const AccountPage = lazy(() => import("@/pages/AccountPage"));
+const GuestOrderLookupPage = lazy(() => import("@/pages/GuestOrderLookupPage"));
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto w-full max-w-7xl px-6 py-10 md:px-10 lg:px-14" aria-busy="true">
+      <div className="skeleton-shimmer mb-6 h-10 w-64 rounded-sm bg-[#EAE1D5]" />
+      <ProductGridSkeleton count={4} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <Routes>
+        <Route element={<Layout />}>
+          <Route
+            index
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <HomePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/lookbook"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <LookbookPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/shop"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <CatalogPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/products/:slug"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <ProductDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/checkout"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <CheckoutPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/orders/:orderCode"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <OrderSuccessPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/account"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <AccountPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/lookup"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <GuestOrderLookupPage />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+
+      <CartDrawer />
+      <AuthModal />
+      <VoiceStylistDrawer />
+      <ToastHost />
+      <LiquidDropOverlay event={null} />
+    </MotionConfig>
+  );
+}

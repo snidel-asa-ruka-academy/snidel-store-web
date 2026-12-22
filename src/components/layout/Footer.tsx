@@ -1,0 +1,95 @@
+import { Link } from "react-router";
+import { ArrowUpRight } from "lucide-react";
+
+const FOOTER_COLUMNS: {
+  heading: string;
+  links: { label: string; to?: string; href?: string }[];
+}[] = [
+  {
+    heading: "Mua sắm",
+    links: [
+      { label: "Bộ sưu tập", to: "/shop" },
+      { label: "Lookbook", to: "/lookbook" },
+      { label: "Tra cứu đơn hàng", to: "/lookup" },
+      { label: "Tài khoản", to: "/account" },
+    ],
+  },
+  {
+    heading: "Bộ sưu tập",
+    links: [
+      { label: "1023 · MY SELECT", to: "/shop?edition=1023" },
+      { label: "1201 · HOLIDAY EDITION", to: "/shop?edition=1201" },
+      { label: "ASA EDIT", to: "/shop?edit=ASA_EDIT" },
+      { label: "RUKA EDIT", to: "/shop?edit=RUKA_EDIT" },
+    ],
+  },
+  {
+    heading: "Chính thức",
+    links: [
+      { label: "SNIDEL Official", href: "https://snidel.com/" },
+      { label: "1023 · MY SELECT", href: "https://snidel.com/Page/feature/2026/1023/" },
+      {
+        label: "1201 · HOLIDAY EDITION",
+        href: "https://snidel.com/Page/feature/2026/1201/?plan=SN261201babymonster&advc=SN261201babymonster",
+      },
+      { label: "USAGI ONLINE", href: "https://usagi-online.com/brand/snidel/" },
+    ],
+  },
+];
+
+export function Footer() {
+  return (
+    <footer className="border-t border-[#D4C9BC]/70 bg-[#FAF7F2]">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-10 lg:px-14">
+        <div>
+          <p className="font-display text-3xl font-medium tracking-[0.12em] text-[#1F1B1A] uppercase">
+            SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
+          </p>
+          <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#7A6658]">
+            Cửa hàng trực tuyến của chiến dịch SNIDEL × BABYMONSTER. Editorial, thanh lịch và
+            trung thực với từng đường kim mũi chỉ.
+          </p>
+        </div>
+
+        {FOOTER_COLUMNS.map((column) => (
+          <nav key={column.heading} aria-label={column.heading}>
+            <h3 className="text-[11px] font-semibold tracking-[0.22em] text-[#1F1B1A] uppercase">
+              {column.heading}
+            </h3>
+            <ul className="mt-4 space-y-2.5">
+              {column.links.map((link) => (
+                <li key={link.label}>
+                  {link.href ? (
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-sm text-[#7A6658] transition-colors hover:text-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link
+                      to={link.to ?? "/"}
+                      className="text-sm text-[#7A6658] transition-colors hover:text-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                    >
+                      {link.label}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <div className="border-t border-[#D4C9BC]/70">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-[11px] tracking-[0.14em] text-[#7A6658] uppercase md:px-10 lg:px-14">
+          <span>© 2026 SNIDEL × ASA &amp; RUKA</span>
+          <span>Tokyo Atelier · AW26</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

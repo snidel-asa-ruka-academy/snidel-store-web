@@ -1,0 +1,319 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-ivory: #FAF7F2;
+  --color-cream: #F3EDE4;
+  --color-beige: #EAE1D5;
+  --color-greige: #D4C9BC;
+  --color-mocha: #7A6658;
+  --color-charcoal: #1F1B1A;
+  --color-blush: #EBC8CF;
+  --color-lavender: #DDD4EC;
+  --color-sky: #CBDCE8;
+  --color-mint: #CDE0D5;
+  --color-error: #9F2D37;
+  --color-success: #2D6A4F;
+  --color-warning: #9A6700;
+}
+
+:root {
+  --ivory: #FAF7F2;
+  --cream: #F3EDE4;
+  --beige: #EAE1D5;
+  --greige: #D4C9BC;
+  --mocha: #7A6658;
+  --charcoal: #1F1B1A;
+  --blush: #EBC8CF;
+  --lavender: #DDD4EC;
+  --sky: #CBDCE8;
+  --mint: #CDE0D5;
+  --error: #9F2D37;
+  --success: #2D6A4F;
+  --warning: #9A6700;
+}
+
+html {
+  scroll-behavior: auto;
+  scrollbar-gutter: stable;
+  background-color: var(--ivory);
+  color: var(--charcoal);
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--ivory);
+  color: var(--charcoal);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.text-stroke-accent {
+  color: transparent;
+  -webkit-text-stroke: 1.25px var(--strip-ink, #7A6658);
+}
+
+.text-stroke-footer {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(31, 27, 26, 0.24);
+}
+
+.snidel-seal {
+  box-shadow: 0 14px 34px -14px rgba(31, 27, 26, 0.22);
+}
+
+.snidel-card-shadow {
+  box-shadow: 0 18px 40px -28px rgba(31, 27, 26, 0.18);
+}
+
+.writing-vertical {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.writing-vertical-down {
+  writing-mode: vertical-rl;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes scrollDrop {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top center;
+    opacity: 0;
+  }
+  40% {
+    transform: scaleY(1);
+    transform-origin: top center;
+    opacity: 1;
+  }
+  60% {
+    transform: scaleY(1);
+    transform-origin: bottom center;
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom center;
+    opacity: 0;
+  }
+}
+
+@keyframes starSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes stickerWobble {
+  0%, 100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(-0.5deg);
+  }
+}
+
+@keyframes liquidRingExpand {
+  0% {
+    transform: translate3d(-50%, -50%, 0) scale(0.06);
+    opacity: 0.72;
+  }
+  55% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 26s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-fast {
+  animation: marqueeScroll 22s linear infinite;
+  will-change: transform;
+}
+
+.animate-scroll-drop {
+  animation: scrollDrop 1.6s ease-in-out infinite;
+}
+
+.animate-star-spin {
+  animation: starSpin 30s linear infinite;
+}
+
+.animate-sticker-wobble {
+  animation: stickerWobble 4s ease-in-out infinite;
+}
+
+.animate-liquid-ring {
+  animation: liquidRingExpand 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--beige) 25%,
+    var(--cream) 37%,
+    var(--beige) 63%
+  );
+  background-size: 800px 100%;
+  animation: skeletonShimmer 1.4s ease infinite;
+}
+
+.editorial-img {
+  opacity: 0;
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.editorial-img.is-loaded {
+  opacity: 1;
+}
+
+.craft-weave-bar {
+  transform-origin: bottom center;
+  transform: scaleY(0.12);
+  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+
+.craft-stage.stage-active .craft-weave-bar {
+  transform: scaleY(var(--bar-scale, 0.7));
+}
+
+.craft-gauge-fg {
+  stroke-dasharray: 301.6;
+  stroke-dashoffset: 301.6;
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+
+.craft-stage.stage-active .craft-gauge-fg {
+  stroke-dashoffset: 32;
+}
+
+.craft-weight-item {
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(0.22, 0.8, 0.36, 1);
+}
+
+.craft-stage.stage-active .craft-weight-item {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.poph-strip-bar {
+  height: 3px;
+  transform-origin: left center;
+  transition: height 0.4s ease;
+}
+
+.group:hover .poph-strip-bar {
+  height: 7px;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+::view-transition-group(liquid-drop-overlay) {
+  z-index: 3;
+  pointer-events: none;
+}
+
+::view-transition-old(liquid-drop-overlay),
+::view-transition-new(liquid-drop-overlay) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+dialog.editorial-dialog::backdrop {
+  background-color: rgba(31, 27, 26, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-marquee,
+  .animate-marquee-fast,
+  .animate-scroll-drop,
+  .animate-star-spin,
+  .animate-sticker-wobble,
+  .animate-liquid-ring {
+    animation: none !important;
+  }
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+  .editorial-img {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .craft-weave-bar {
+    transform: scaleY(var(--bar-scale, 0.7)) !important;
+    transition: none !important;
+  }
+  .craft-gauge-fg {
+    stroke-dashoffset: 32 !important;
+    transition: none !important;
+  }
+  .craft-weight-item {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

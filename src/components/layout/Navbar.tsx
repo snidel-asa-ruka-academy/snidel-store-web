@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router";
+import { Menu, Search, User, X } from "lucide-react";
+import { EditionSwitcher } from "./EditionSwitcher";
+import { SearchOverlay } from "./SearchOverlay";
+import { EditorialDialog } from "@/components/ui/EditorialDialog";
+import { useAuthModalStore, useAuthStore } from "@/features/auth";
+import { useCart } from "@/features/cart/useCart";
+import { useCartDrawerStore } from "@/features/cart/cartDrawerStore";
+import type { EditionId } from "@/data/capsule";
+import type { DropOrigin } from "@/components/ui/LiquidDropOverlay";
+
+const NAV_LINKS = [
+  { label: "Bộ sưu tập", to: "/shop" },
+  { label: "Lookbook", to: "/lookbook" },
+  { label: "Tra cứu đơn", to: "/lookup" },
+] as const;
+
+export function Navbar() {
+  const navigate = useNavigate();
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchTriggerRef = useRef<HTMLElement | null>(null);
+  const mobileTriggerRef = useRef<HTMLElement | null>(null);
+
+  const profile = useAuthStore((s) => s.profile);
+  const openAuth = useAuthModalStore((s) => s.open);
+  const openCart = useCartDrawerStore((s) => s.open);
+  const { totalQuantity: cartCount } = useCart();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleEditionChange = (_id: EditionId, _origin?: DropOrigin) => {
+    // Edition preference persists via editionStore; pages react to the change.
+    void _id;
+    void _origin;
+  };
+
+  const handleAccountClick = () => {
+    if (profile) {
+      navigate("/account");
+    } else {
+      openAuth();
+    }
+  };
+
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    `text-[11px] font-medium tracking-[0.22em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${
+      isActive ? "underline underline-offset-4" : ""
+    }`;
+
+  return (
+    <>
+      <header
+        className={`fixed top-0 right-0 left-0 z-50 border-b transition-[background-color,border-color,padding] duration-300 ${
+          scrolled
+            ? "border-[#D4C9BC]/70 bg-[#FAF7F2]/90 px-5 py-3 backdrop-blur-xl md:px-10 lg:px-14"
+            : "border-transparent bg-transparent px-5 py-5 md:px-10 md:py-6 lg:px-14"
+        } text-[#1F1B1A]`}
+      >
+        <div className="relative flex items-center justify-between gap-4">
+          {/* Left nav (desktop) */}
+          <nav aria-label="Điều hướng chính" className="hidden min-w-0 flex-1 items-center gap-6 lg:flex xl:gap-8">
+            <ul className="flex items-center gap-6 xl:gap-7">
+              {NAV_LINKS.map((link) => (
+                <li key={link.label}>
+                  <NavLink to={link.to} className={navLinkClass}>
+                    {link.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+            <EditionSwitcher variant="nav" onChange={handleEditionChange} />
+          </nav>
+
+          {/* Mobile left: search */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+            <button
+              ref={(el) => {
+                searchTriggerRef.current = el;
+              }}
+              type="button"
+              aria-label="Mở tìm kiếm"
+              onClick={() => setSearchOpen(true)}
+              className="cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+            >
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Center wordmark */}
+          <Link
+            to="/"
+            aria-label="SNIDEL × ASA & RUKA — Trang chủ"
+            className="shrink-0 font-display text-[1.35rem] font-medium tracking-[0.12em] uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current md:text-[1.65rem]"
+          >
+            SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
+          </Link>
+
+          {/* Right actions */}
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+            <button
+              ref={(el) => {
+                if (window.innerWidth >= 1024) searchTriggerRef.current = el;
+              }}
+              type="button"
+              aria-label="Tìm kiếm (phím tắt ⌘K)"
+              onClick={() => setSearchOpen(true)}
+              className="hidden cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:inline-flex"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline">Tìm kiếm</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleAccountClick}
+              aria-label={profile ? `Tài khoản ${profile.fullName}` : "Đăng nhập"}
+              className="hidden cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:inline-flex"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden xl:inline">{profile ? "Tài khoản" : "Đăng nhập"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label={`Mở giỏ hàng, ${cartCount} sản phẩm`}
+              className="cursor-pointer rounded-full px-2 py-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            >
+              Giỏ hàng ({cartCount})
+            </button>
+
+            <button
+              ref={(el) => {
+                mobileTriggerRef.current = el;
+              }}
+              type="button"
+              aria-label="Mở menu điều hướng"
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen(true)}
+              className="cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <SearchOverlay
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        triggerRef={searchTriggerRef}
+      />
+
+      <EditorialDialog
+        open={mobileOpen}
+        onClose={() => setMobileOpen(false)}
+        triggerRef={mobileTriggerRef}
+        variant="sheet-right"
+        label="Menu điều hướng"
+        className="max-w-xs"
+      >
+        <div className="flex h-full flex-col justify-between p-6">
+          <div className="flex items-center justify-between border-b border-[#D4C9BC]/70 pb-4">
+            <span className="font-display text-2xl font-medium tracking-[0.12em]">SNIDEL × BM</span>
+            <button
+              type="button"
+              aria-label="Đóng menu"
+              onClick={() => setMobileOpen(false)}
+              className="cursor-pointer rounded-full border border-[#D4C9BC] p-2 text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] hover:bg-[#1F1B1A] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="pt-5">
+            <span className="mb-2 block text-[10px] font-semibold tracking-[0.2em] text-[#7A6658] uppercase">
+              Bộ sưu tập
+            </span>
+            <EditionSwitcher
+              variant="nav"
+              onChange={(id, origin) => {
+                handleEditionChange(id, origin);
+                setMobileOpen(false);
+              }}
+              className="w-full justify-between"
+            />
+          </div>
+
+          <ul className="my-auto flex flex-col gap-2 py-6">
+            {NAV_LINKS.map((link, idx) => (
+              <li key={link.label}>
+                <NavLink
+                  to={link.to}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-baseline justify-between border-b border-[#D4C9BC]/60 py-3 font-display text-4xl font-normal tracking-wide text-[#1F1B1A] italic transition-colors hover:text-[#9E5A69] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  <span>{link.label}</span>
+                  <span className="font-sans text-xs font-medium tracking-[0.2em] text-[#7A6658] not-italic">
+                    0{idx + 1}
+                  </span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-3 border-t border-[#D4C9BC]/70 pt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                handleAccountClick();
+              }}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[#1F1B1A] px-4 py-2.5 text-[11px] font-semibold tracking-[0.18em] text-[#FAF7F2] uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+            >
+              {profile ? "Tài khoản của tôi" : "Đăng nhập / Đăng ký"}
+            </button>
+            <p className="text-[10px] tracking-[0.18em] text-[#7A6658] uppercase">
+              SNIDEL × ASA &amp; RUKA · Tokyo
+            </p>
+          </div>
+        </div>
+      </EditorialDialog>
+    </>
+  );
+}
