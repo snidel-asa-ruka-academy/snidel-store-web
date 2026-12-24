@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { BellRing, Check } from "lucide-react";
+import { BellRing, Check, Heart } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
@@ -13,6 +13,7 @@ import {
   resolveProductGallery,
 } from "@/features/catalog";
 import { useCart, useCartDrawerStore } from "@/features/cart";
+import { useWishlist } from "@/features/wishlist";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
 import { isApiError } from "@/types/problemDetail";
@@ -192,6 +193,7 @@ export default function ProductDetailPage() {
   const navigate = useNavigate();
   const productQuery = useProductDetailQuery(slug);
   const cart = useCart();
+  const wishlist = useWishlist();
   const openCartDrawer = useCartDrawerStore((s) => s.open);
 
   const product = productQuery.data;
@@ -323,6 +325,9 @@ export default function ProductDetailPage() {
   }
 
   const displayPrice = selectedVariant?.price ?? product.basePrice;
+  const wishlisted = wishlist.isWishlisted(product.id);
+  const primaryImage =
+    gallery.find((g) => g.isPrimary)?.src ?? gallery[0]?.src ?? null;
 
   return (
     <div className="mx-auto w-full max-w-7xl px-5 pb-24 md:px-10 md:pb-16 lg:px-14 lg:py-10">
@@ -332,6 +337,33 @@ export default function ProductDetailPage() {
         </div>
 
         <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              aria-pressed={wishlisted}
+              onClick={() =>
+                void wishlist.toggleWishlist({
+                  id: product.id,
+                  slug: product.slug,
+                  name: product.name,
+                  basePrice: product.basePrice,
+                  primaryImageUrl: primaryImage,
+                  editionCode: product.editionCode ?? null,
+                })
+              }
+              className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-[11px] font-semibold tracking-[0.18em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] ${
+                wishlisted
+                  ? "border-[#C7929B] bg-[#C7929B]/15 text-[#1F1B1A]"
+                  : "border-[#D4C9BC] bg-[#FAF7F2] text-[#1F1B1A] hover:border-[#C7929B]"
+              }`}
+            >
+              <Heart
+                className={`h-4 w-4 ${wishlisted ? "fill-[#C7929B] text-[#C7929B]" : "text-[#1F1B1A]"}`}
+                aria-hidden="true"
+              />
+              {wishlisted ? "Đã yêu thích" : "Yêu thích"}
+            </button>
+          </div>
           <PdpBuyColumn
             product={product}
             selectedVariant={selectedVariant}

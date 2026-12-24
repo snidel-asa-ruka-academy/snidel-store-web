@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { MapPin, Package, Plus, Trash2 } from "lucide-react";
+import { Heart, MapPin, Package, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Chip, EditorialDialog, Field, Input, Skeleton } from "@/components/ui";
 import {
   signOutUser,
@@ -13,18 +13,20 @@ import {
   useUpdateProfileMutation,
 } from "@/features/auth";
 import { getOrderStatusMeta, useOrdersQuery } from "@/features/orders";
+import { useWishlist } from "@/features/wishlist";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
 import { isApiError } from "@/types/problemDetail";
 import type { Address, OrderStatus, UpsertAddressRequest } from "@/types/api";
 import { AddressFormDialog } from "@/components/auth/AddressFormDialog";
 import { OrderDetailSheet } from "@/components/auth/OrderDetailSheet";
 
-type AccountTab = "profile" | "addresses" | "orders";
+type AccountTab = "profile" | "addresses" | "orders" | "wishlist";
 
 const TABS: { id: AccountTab; label: string }[] = [
   { id: "profile", label: "Hồ sơ" },
   { id: "addresses", label: "Sổ địa chỉ" },
   { id: "orders", label: "Đơn hàng" },
+  { id: "wishlist", label: "Yêu thích" },
 ];
 
 const ORDER_FILTERS: { label: string; value: OrderStatus | undefined }[] = [
@@ -75,6 +77,8 @@ export default function AccountPage() {
   const [orderFilter, setOrderFilter] = useState<OrderStatus | undefined>(undefined);
   const ordersQuery = useOrdersQuery(Boolean(profile), orderFilter);
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
+
+  const wishlist = useWishlist();
 
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
@@ -525,6 +529,86 @@ export default function AccountPage() {
                 })}
               </ul>
             </>
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === "wishlist" ? (
+        <div role="tabpanel" id="account-panel-wishlist" aria-labelledby="account-tab-wishlist" className="py-8">
+          <h2 className="font-display text-2xl text-[#1F1B1A] italic">Yêu thích</h2>
+          {wishlist.isLoading ? (
+            <div aria-busy="true" className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Skeleton busy className="h-28 w-full" />
+              <Skeleton busy className="h-28 w-full" />
+            </div>
+          ) : wishlist.isError ? (
+            <div role="alert" className="mt-6 flex flex-col items-start gap-3">
+              <p className="text-sm text-[#9F2D37]">Không lấy được danh sách yêu thích. Vui lòng thử lại.</p>
+              <Button type="button" variant="secondary" onClick={() => void wishlist.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          ) : wishlist.items.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center gap-2 px-6 py-14 text-center">
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3EDE4]">
+                <Heart className="h-5 w-5 text-[#7A6658]" aria-hidden="true" />
+              </span>
+              <p className="font-display text-xl text-[#1F1B1A]">Bạn chưa lưu sản phẩm yêu thích nào.</p>
+              <Link
+                to="/shop"
+                className="mt-3 text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                Khám phá bộ sưu tập →
+              </Link>
+            </div>
+          ) : (
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+              {wishlist.items.map((item) => (
+                <li key={item.productId} className="flex gap-4 border border-[#D4C9BC]/80 bg-white p-4">
+                  <Link
+                    to={`/products/${item.slug}`}
+                    className="block h-24 w-20 shrink-0 overflow-hidden rounded-sm bg-[#F3EDE4]"
+                  >
+                    {item.primaryImageUrl ? (
+                      <img
+                        src={item.primaryImageUrl}
+                        alt={item.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                  </Link>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <Link
+                      to={`/products/${item.slug}`}
+                      className="line-clamp-2 text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                    >
+                      {item.name}
+                    </Link>
+                    <p className="mt-1 text-sm font-semibold text-[#1F1B1A] tabular-nums">
+                      {formatVnd(item.basePrice)}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void wishlist.toggleWishlist({
+                          id: item.productId,
+                          slug: item.slug,
+                          name: item.name,
+                          basePrice: item.basePrice,
+                          primaryImageUrl: item.primaryImageUrl ?? null,
+                          editionCode: item.editionCode ?? null,
+                        })
+                      }
+                      className="mt-auto inline-flex cursor-pointer items-center gap-1 self-start pt-2 text-[13px] font-medium text-[#9F2D37] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9F2D37]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Xóa
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       ) : null}
