@@ -2,7 +2,11 @@ import { ApiError, type ProblemDetail } from "@/types/problemDetail";
 import { getFirebaseIdToken } from "@/lib/firebase";
 import type {
   VoiceAction,
+  VoiceFilterCatalogAction,
   VoiceHistoryMessage,
+  VoiceOutfitCard,
+  VoiceOutfitItem,
+  VoiceOutfitItemVariant,
   VoiceProductCard,
   VoiceStatusResponse,
   VoiceTurnResult,
@@ -89,6 +93,18 @@ function parseJsonHeader(raw: string | null): unknown {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalTrimmedString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 export function parseVoiceProducts(raw: string | null): VoiceProductCard[] | undefined {
   const parsed = parseJsonHeader(raw);
   if (!Array.isArray(parsed)) return undefined;
@@ -109,13 +125,30 @@ export function parseVoiceProducts(raw: string | null): VoiceProductCard[] | und
 
 export function parseVoiceAction(raw: string | null): VoiceAction | undefined {
   const a = parseJsonHeader(raw);
-  if (typeof a !== "object" || a === null) return undefined;
-  const v = a as Record<string, unknown>;
+  if (!isRecord(a)) return undefined;
+  const v = a;
+  const actionType = optionalTrimmedString(v.type)?.toUpperCase();
+  if (actionType === "FILTER_CATALOG") {
+    const action: VoiceFilterCatalogAction = { type: "FILTER_CATALOG" };
+    const editionCode = optionalTrimmedString(v.editionCode);
+    const categorySlug = optionalTrimmedString(v.categorySlug);
+    const maxPrice = finiteNumber(v.maxPrice);
+    const size = optionalTrimmedString(v.size);
+    const sort = optionalTrimmedString(v.sort);
+    const searchQuery = optionalTrimmedString(v.searchQuery);
+    if (editionCode) action.editionCode = editionCode;
+    if (categorySlug) action.categorySlug = categorySlug;
+    if (maxPrice !== undefined && maxPrice >= 0) action.maxPrice = maxPrice;
+    if (size) action.size = size;
+    if (sort) action.sort = sort;
+    if (searchQuery) action.searchQuery = searchQuery;
+    return action;
+  }
   if (typeof v.slug !== "string" || !v.slug || typeof v.productName !== "string" || !v.productName)
     return undefined;
-  if (v.type === "OPEN_PRODUCT")
+  if (actionType === "OPEN_PRODUCT")
     return { type: "OPEN_PRODUCT", slug: v.slug, productName: v.productName };
-  if (v.type !== "ADD_TO_CART") return undefined;
+  if (actionType !== "ADD_TO_CART") return undefined;
   const unitPrice = v.unitPrice;
   const quantity = v.quantity;
   const availableStock = v.availableStock;
@@ -142,6 +175,91 @@ export function parseVoiceAction(raw: string | null): VoiceAction | undefined {
   return v as unknown as VoiceAction;
 }
 
+function parseOutfitVariant(raw: unknown): VoiceOutfitItemVariant | undefined {
+  if (!isRecord(raw)) return undefined;
+  const variantId = finiteNumber(raw.variantId);
+  const sku = optionalTrimmedString(raw.sku);
+  const colorName = optionalTrimmedString(raw.colorName);
+  const size = optionalTrimmedString(raw.size);
+  const price = finiteNumber(raw.price);
+  const stock = finiteNumber(raw.stock);
+  if (
+    variantId === undefined ||
+    variantId <= 0 ||
+    !sku ||
+    !colorName ||
+    !size ||
+    price === undefined ||
+    price < 0 ||
+    stock === undefined ||
+    stock < 0
+  )
+    return undefined;
+  const variant: VoiceOutfitItemVariant = {
+    variantId,
+    sku,
+    colorName,
+    size,
+    price,
+    stock,
+  };
+  const colorHex = optionalTrimmedString(raw.colorHex);
+  if (colorHex) variant.colorHex = colorHex;
+  return variant;
+}
+
+function parseOutfitItem(raw: unknown): VoiceOutfitItem | undefined {
+  if (!isRecord(raw)) return undefined;
+  const productId = finiteNumber(raw.productId);
+  const slug = optionalTrimmedString(raw.slug);
+  const productName = optionalTrimmedString(raw.productName);
+  const basePrice = finiteNumber(raw.basePrice);
+  if (
+    productId === undefined ||
+    productId <= 0 ||
+    !slug ||
+    !productName ||
+    basePrice === undefined ||
+    basePrice < 0 ||
+    !Array.isArray(raw.variants)
+  )
+    return undefined;
+  const variants = raw.variants
+    .map(parseOutfitVariant)
+    .filter((variant): variant is VoiceOutfitItemVariant => Boolean(variant));
+  if (variants.length === 0) return undefined;
+  const requestedSelected = finiteNumber(raw.selectedVariantId);
+  const selected =
+    variants.find((variant) => variant.variantId === requestedSelected) ??
+    variants.find((variant) => variant.stock > 0) ??
+    variants[0];
+  const item: VoiceOutfitItem = {
+    productId,
+    slug,
+    productName,
+    basePrice,
+    selectedVariantId: selected.variantId,
+    variants,
+  };
+  const imageUrl = optionalTrimmedString(raw.imageUrl);
+  if (imageUrl) item.imageUrl = imageUrl;
+  return item;
+}
+
+export function parseVoiceOutfit(raw: string | null): VoiceOutfitCard | undefined {
+  const parsed = parseJsonHeader(raw);
+  const root = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!isRecord(root)) return undefined;
+  const title = optionalTrimmedString(root.title);
+  if (!title || !Array.isArray(root.items)) return undefined;
+  const reason = optionalTrimmedString(root.reason) ?? "";
+  const items = root.items
+    .map(parseOutfitItem)
+    .filter((item): item is VoiceOutfitItem => Boolean(item));
+  if (items.length === 0) return undefined;
+  return { title, reason, items };
+}
+
 async function buildAuthHeaders(): Promise<Record<string, string>> {
   const token = await getFirebaseIdToken().catch(() => null);
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -154,6 +272,7 @@ async function readVoiceTurn(response: Response): Promise<VoiceTurnResult> {
   const sttProvider = decodeVoiceHeader(response.headers.get("X-Voice-STT-Provider")) || undefined;
   const products = parseVoiceProducts(response.headers.get("X-Voice-Products"));
   const action = parseVoiceAction(response.headers.get("X-Voice-Action"));
+  const outfit = parseVoiceOutfit(response.headers.get("X-Voice-Outfit"));
   return {
     audioBlob: await response.blob(),
     userText,
@@ -161,6 +280,7 @@ async function readVoiceTurn(response: Response): Promise<VoiceTurnResult> {
     sttProvider,
     products,
     action,
+    outfit,
   };
 }
 

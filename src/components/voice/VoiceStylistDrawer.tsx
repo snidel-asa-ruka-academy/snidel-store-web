@@ -5,6 +5,7 @@ import {
   Mic,
   MicOff,
   Send,
+  ShoppingBag,
   Sparkles,
   Square,
   X,
@@ -16,6 +17,9 @@ import {
   useVoiceDrawerStore,
   useVoiceStylist,
   type VoiceAddToCartAction,
+  type VoiceOutfitCard,
+  type VoiceOutfitItem,
+  type VoiceOutfitItemVariant,
   type VoiceProductCard,
 } from "@/features/voice";
 import { formatVnd } from "@/lib/format";
@@ -32,6 +36,217 @@ function voiceStatusMessage(error: unknown): string {
     return error.detail;
   }
   return "Chưa kết nối được trợ lý giọng nói. Bạn vẫn có thể nhập câu hỏi bên dưới.";
+}
+
+function resolveInitialVariantId(item: VoiceOutfitItem): number {
+  const selected = item.variants.find((variant) => variant.variantId === item.selectedVariantId);
+  if (selected) return selected.variantId;
+  return (
+    item.variants.find((variant) => variant.stock > 0)?.variantId ??
+    item.variants[0]?.variantId ??
+    item.selectedVariantId
+  );
+}
+
+function OutfitLookbookCard({
+  outfit,
+  editionCode,
+  onOpenProduct,
+  onAddOutfitToCart,
+}: {
+  outfit: VoiceOutfitCard;
+  editionCode?: string;
+  onOpenProduct: (slug: string) => void;
+  onAddOutfitToCart: (
+    outfit: VoiceOutfitCard,
+    selectedVariantIds?: Record<number, number>,
+  ) => Promise<unknown>;
+}) {
+  const [selectedByProduct, setSelectedByProduct] = useState<Record<number, number>>(() =>
+    Object.fromEntries(
+      outfit.items.map((item) => [item.productId, resolveInitialVariantId(item)]),
+    ),
+  );
+  const [adding, setAdding] = useState(false);
+
+  const selectedRows = useMemo(
+    () =>
+      outfit.items.map((item) => {
+        const selectedId = selectedByProduct[item.productId] ?? resolveInitialVariantId(item);
+        const variant =
+          item.variants.find((candidate) => candidate.variantId === selectedId) ??
+          item.variants.find((candidate) => candidate.variantId === item.selectedVariantId) ??
+          item.variants[0];
+        const sizes = Array.from(new Set(item.variants.map((candidate) => candidate.size)));
+        return { item, variant, sizes };
+      }),
+    [outfit.items, selectedByProduct],
+  );
+
+  const totalPrice = selectedRows.reduce(
+    (sum, { item, variant }) => sum + (variant?.price ?? item.basePrice),
+    0,
+  );
+  const allSelectedInStock =
+    selectedRows.length > 0 &&
+    selectedRows.every(({ variant }) => variant !== undefined && variant.stock > 0);
+
+  function selectVariant(item: VoiceOutfitItem, variant: VoiceOutfitItemVariant) {
+    if (variant.stock <= 0) return;
+    setSelectedByProduct((current) => ({ ...current, [item.productId]: variant.variantId }));
+  }
+
+  function selectSize(item: VoiceOutfitItem, size: string, currentVariant?: VoiceOutfitItemVariant) {
+    const matches = item.variants.filter((candidate) => candidate.size === size);
+    if (matches.length === 0) return;
+    const next =
+      matches.find(
+        (candidate) => candidate.stock > 0 && candidate.colorName === currentVariant?.colorName,
+      ) ??
+      matches.find((candidate) => candidate.stock > 0) ??
+      matches.find((candidate) => candidate.colorName === currentVariant?.colorName) ??
+      matches[0];
+    if (next) selectVariant(item, next);
+  }
+
+  async function handleAddSet() {
+    if (adding || !allSelectedInStock) return;
+    setAdding(true);
+    try {
+      await onAddOutfitToCart(outfit, selectedByProduct);
+    } finally {
+      setAdding(false);
+    }
+  }
+
+  return (
+    <section
+      aria-label={`Lookbook: ${outfit.title}`}
+      className="w-full max-w-[92%] rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] p-4 text-[#1F1B1A] shadow-[0_10px_28px_-22px_rgba(31,27,26,0.45)]"
+    >
+      <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+        <Sparkles className="h-3 w-3" aria-hidden="true" />
+        Lookbook
+      </p>
+      <h3 className="mt-1 font-display text-xl leading-snug italic">{outfit.title}</h3>
+      {outfit.reason ? (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-[#7A6658]">{outfit.reason}</p>
+      ) : null}
+
+      <ul className="mt-3 divide-y divide-[#D4C9BC]/70 border-t border-[#D4C9BC]/70">
+        {selectedRows.map(({ item, variant, sizes }) => (
+          <li key={item.productId} className="py-3">
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => onOpenProduct(item.slug)}
+                aria-label={`Xem ${item.productName}`}
+                className="h-20 w-16 shrink-0 cursor-pointer overflow-hidden rounded-sm bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                <img
+                  src={resolveProductImage(item.slug, item.imageUrl, editionCode)}
+                  alt={item.productName}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
+              </button>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProduct(item.slug)}
+                    className="cursor-pointer text-left text-[13px] leading-snug font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                  >
+                    {item.productName}
+                  </button>
+                  <p className="shrink-0 text-[13px] font-semibold text-[#1F1B1A] tabular-nums">
+                    {formatVnd(variant?.price ?? item.basePrice)}
+                  </p>
+                </div>
+
+                {variant ? (
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#7A6658]">
+                    {variant.colorHex ? (
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full border border-[#D4C9BC]"
+                        style={{ backgroundColor: variant.colorHex }}
+                      />
+                    ) : null}
+                    <span>{variant.colorName}</span>
+                  </p>
+                ) : null}
+
+                <div
+                  role="group"
+                  aria-label={`Chọn size cho ${item.productName}`}
+                  className="mt-2 flex flex-wrap items-center gap-1.5"
+                >
+                  {sizes.map((size) => {
+                    const sizeVariants = item.variants.filter(
+                      (candidate) => candidate.size === size,
+                    );
+                    const available = sizeVariants.some((candidate) => candidate.stock > 0);
+                    const selected = variant?.size === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={!available}
+                        title={available ? undefined : "Size này đã hết hàng"}
+                        onClick={() => selectSize(item, size, variant)}
+                        className={`min-h-9 min-w-9 cursor-pointer rounded-full border px-3 text-[11px] font-semibold tracking-[0.04em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] disabled:cursor-not-allowed disabled:line-through disabled:opacity-45 ${
+                          selected
+                            ? "border-[#1F1B1A] bg-[#1F1B1A] text-[#FAF7F2]"
+                            : "border-[#D4C9BC] bg-transparent text-[#1F1B1A] hover:border-[#1F1B1A]"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="border-t border-[#D4C9BC]/70 pt-3">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[10px] font-semibold tracking-[0.16em] text-[#7A6658] uppercase">
+            Tổng set
+          </span>
+          <span
+            aria-live="polite"
+            className="text-base font-semibold text-[#1F1B1A] tabular-nums"
+          >
+            {formatVnd(totalPrice)}
+          </span>
+        </div>
+        {!allSelectedInStock ? (
+          <p className="mt-1.5 text-[12px] leading-relaxed text-[#9F2D37]">
+            Một số món đã chọn đang hết hàng. Chọn size khác giúp mình nhé.
+          </p>
+        ) : null}
+        <Button
+          type="button"
+          variant="primary"
+          fullWidth
+          loading={adding}
+          disabled={!allSelectedInStock}
+          onClick={() => void handleAddSet()}
+          className="mt-3"
+        >
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+          Thêm cả set vào giỏ
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 export function VoiceStylistDrawer() {
@@ -110,6 +325,7 @@ export function VoiceStylistDrawer() {
     stopAll,
     pendingOpenAction,
     actionFeedback,
+    addOutfitToCart,
     dismissActionFeedback,
     cancelPendingAction,
     confirmPendingActionNow,
@@ -297,7 +513,12 @@ export function VoiceStylistDrawer() {
           ) : (
             <div className="flex flex-col gap-4">
               {messages.map((message) => (
-                <div key={message.id} className={message.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                <div
+                  key={message.id}
+                  className={
+                    message.role === "user" ? "flex justify-end" : "flex flex-col items-start gap-2"
+                  }
+                >
                   <div
                     className={`max-w-[88%] ${
                       message.role === "user"
@@ -339,6 +560,17 @@ export function VoiceStylistDrawer() {
                       </ul>
                     ) : null}
                   </div>
+
+                  {message.role === "assistant" &&
+                  message.outfit &&
+                  message.outfit.items.length > 0 ? (
+                    <OutfitLookbookCard
+                      outfit={message.outfit}
+                      editionCode={editionCode}
+                      onOpenProduct={handleOpenProduct}
+                      onAddOutfitToCart={addOutfitToCart}
+                    />
+                  ) : null}
                 </div>
               ))}
 

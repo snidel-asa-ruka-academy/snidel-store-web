@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { ApiError } from "@/types/problemDetail";
+import { useCart } from "@/features/cart";
+import { formatVnd } from "@/lib/format";
 import type {
   VoiceAddToCartAction,
   VoiceActionFeedback,
+  VoiceFilterCatalogAction,
   VoiceHistoryMessage,
   VoiceMessage,
   VoiceOpenProductAction,
+  VoiceOutfitCard,
   VoiceStatusResponse,
   VoiceStylistState,
 } from "./types";
@@ -66,7 +71,99 @@ export interface UseVoiceStylistOptions {
   onAddToCart?: (action: VoiceAddToCartAction) => Promise<{ ok: boolean; message: string }>;
 }
 
+export interface VoiceOutfitCartResult {
+  ok: boolean;
+  addedCount: number;
+  totalCount: number;
+  message: string;
+}
+
+function normalizeShopSort(raw: string | null | undefined): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  switch (raw.trim().toLowerCase()) {
+    case "createdat,desc":
+    case "created_at,desc":
+    case "newest":
+    case "latest":
+      return "createdAt,desc";
+    case "baseprice,asc":
+    case "base_price,asc":
+    case "price,asc":
+    case "price-asc":
+    case "price_asc":
+      return "basePrice,asc";
+    case "baseprice,desc":
+    case "base_price,desc":
+    case "price,desc":
+    case "price-desc":
+    case "price_desc":
+      return "basePrice,desc";
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Maps FILTER_CATALOG fields onto the real /shop query param names
+ * (editionCode, categorySlug, maxPrice, size, sort, q), dropping values
+ * the catalog page does not understand.
+ */
+export function buildShopFilterUrl(action: VoiceFilterCatalogAction): string {
+  const params = new URLSearchParams();
+  const editionCode = action.editionCode?.trim();
+  if (editionCode === "1023" || editionCode === "1201") {
+    params.set("editionCode", editionCode);
+  }
+  const categorySlug = action.categorySlug?.trim();
+  if (categorySlug) params.set("categorySlug", categorySlug);
+  if (
+    typeof action.maxPrice === "number" &&
+    Number.isFinite(action.maxPrice) &&
+    action.maxPrice >= 0
+  ) {
+    params.set("maxPrice", String(action.maxPrice));
+  }
+  const size = action.size?.trim();
+  if (size) params.set("size", size);
+  const sort = normalizeShopSort(action.sort);
+  if (sort) params.set("sort", sort);
+  const searchQuery = action.searchQuery?.trim();
+  if (searchQuery) params.set("q", searchQuery);
+  const queryString = params.toString();
+  return queryString ? `/shop?${queryString}` : "/shop";
+}
+
+function filterCatalogFeedback(action: VoiceFilterCatalogAction): string {
+  const parts: string[] = [];
+  const editionCode = action.editionCode?.trim();
+  if (editionCode === "1023") parts.push("bộ sưu tập 1023 · MY SELECT");
+  if (editionCode === "1201") parts.push("bộ sưu tập 1201 · HOLIDAY");
+  const categorySlug = action.categorySlug?.trim();
+  if (categorySlug) parts.push(`danh mục ${categorySlug}`);
+  if (
+    typeof action.maxPrice === "number" &&
+    Number.isFinite(action.maxPrice) &&
+    action.maxPrice >= 0
+  ) {
+    parts.push(`giá tối đa ${formatVnd(action.maxPrice)}`);
+  }
+  const size = action.size?.trim();
+  if (size) parts.push(`size ${size}`);
+  const sort = normalizeShopSort(action.sort);
+  if (sort === "basePrice,asc") parts.push("giá tăng dần");
+  if (sort === "basePrice,desc") parts.push("giá giảm dần");
+  if (sort === "createdAt,desc") parts.push("mới nhất");
+  const searchQuery = action.searchQuery?.trim();
+  if (searchQuery) parts.push(`từ khóa “${searchQuery}”`);
+  if (parts.length === 0) {
+    return "Mình đã mở cửa hàng để bạn xem thêm các gợi ý nhé.";
+  }
+  return `Mình đã mở cửa hàng với bộ lọc phù hợp: ${parts.join(", ")}. Bạn đóng cửa sổ trợ lý để xem kết quả nhé.`;
+}
+
 export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistOptions) {
+  const navigate = useNavigate();
+  const { addItem: addCartItem } = useCart();
   const [status, setStatus] = useState<VoiceStatusResponse | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -180,6 +277,70 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
 
   const dismissActionFeedback = useCallback(() => setActionFeedback(null), []);
 
+  const addOutfitToCart = useCallback(
+    async (
+      outfit: VoiceOutfitCard,
+      selectedVariantIds?: Record<number, number>,
+    ): Promise<VoiceOutfitCartResult> => {
+      const totalCount = outfit.items.length;
+      const addedNames: string[] = [];
+      const failures: string[] = [];
+      for (const item of outfit.items) {
+        const requestedVariantId = selectedVariantIds?.[item.productId] ?? item.selectedVariantId;
+        const variant =
+          item.variants.find((candidate) => candidate.variantId === requestedVariantId) ??
+          item.variants.find((candidate) => candidate.variantId === item.selectedVariantId) ??
+          item.variants[0];
+        if (!variant) {
+          failures.push(`${item.productName} chưa có biến thể phù hợp`);
+          continue;
+        }
+        if (variant.stock <= 0) {
+          failures.push(`${item.productName} (${variant.colorName} · ${variant.size}) đã hết hàng`);
+          continue;
+        }
+        try {
+          await addCartItem({
+            variantId: variant.variantId,
+            productId: item.productId,
+            productName: item.productName,
+            productSlug: item.slug,
+            sku: variant.sku,
+            colorName: variant.colorName,
+            colorHex: variant.colorHex ?? null,
+            size: variant.size,
+            imageUrl: item.imageUrl ?? null,
+            unitPrice: variant.price,
+            quantity: 1,
+            availableStock: variant.stock,
+          });
+          addedNames.push(item.productName);
+        } catch {
+          failures.push(`${item.productName} (${variant.colorName} · ${variant.size})`);
+        }
+      }
+
+      const addedCount = addedNames.length;
+      if (totalCount > 0 && addedCount === totalCount && failures.length === 0) {
+        const message = `Đã thêm cả set "${outfit.title}" (${addedCount} món) vào giỏ hàng.`;
+        setActionFeedback({ kind: "success", text: message, canViewCart: true });
+        return { ok: true, addedCount, totalCount, message };
+      }
+      if (addedCount > 0) {
+        const message = `Đã thêm ${addedCount}/${totalCount} món của set "${outfit.title}" vào giỏ hàng. Chưa thêm được: ${failures.join("; ")}.`;
+        setActionFeedback({ kind: "error", text: message, canViewCart: true });
+        return { ok: false, addedCount, totalCount, message };
+      }
+      const message =
+        failures.length > 0
+          ? `Chưa thể thêm cả set vào giỏ: ${failures.join("; ")}.`
+          : "Set này chưa có món nào để thêm vào giỏ.";
+      setActionFeedback({ kind: "error", text: message });
+      return { ok: false, addedCount, totalCount, message };
+    },
+    [addCartItem],
+  );
+
   useEffect(() => () => stopAll(), [stopAll]);
 
   const playTurn = useCallback(
@@ -201,6 +362,7 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
           content: result.replyText,
           products: result.products,
           action: result.action,
+          outfit: result.outfit,
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -224,6 +386,15 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
               slug: action2.slug,
             }),
           );
+      }
+
+      if (result.action?.type === "FILTER_CATALOG") {
+        const filterAction = result.action;
+        setActionFeedback({
+          kind: "success",
+          text: filterCatalogFeedback(filterAction),
+        });
+        navigate(buildShopFilterUrl(filterAction));
       }
 
       if (result.action?.type === "OPEN_PRODUCT") {
@@ -276,7 +447,7 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
         scheduleFallbackOpen();
       }
     },
-    [cancelPendingAction, cleanupMedia],
+    [cancelPendingAction, cleanupMedia, navigate],
   );
 
   const submitText = useCallback(
@@ -551,6 +722,7 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
     stopAll,
     pendingOpenAction,
     actionFeedback,
+    addOutfitToCart,
     dismissActionFeedback,
     cancelPendingAction,
     confirmPendingActionNow,

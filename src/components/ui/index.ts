@@ -8,6 +8,7 @@ export {
   type EditorialDialogVariant,
 } from "./EditorialDialog";
 export { Field, type FieldProps } from "./Field";
+export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 export { Input, type InputProps } from "./Input";
 export {
   LiquidDropOverlay,

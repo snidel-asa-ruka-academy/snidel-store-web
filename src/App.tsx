@@ -6,6 +6,7 @@ import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { VoiceStylistDrawer } from "@/components/voice/VoiceStylistDrawer";
 import { ToastHost } from "@/components/ui/ToastHost";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { LiquidDropOverlay } from "@/components/ui/LiquidDropOverlay";
 import { useEditionRippleStore } from "@/features/catalog/editionRippleStore";
 import { useEditionStore } from "@/features/catalog/editionStore";
@@ -37,7 +38,8 @@ export default function App() {
   }, [editionCode]);
   return (
     <MotionConfig reducedMotion="user">
-      <Routes>
+      <ErrorBoundary>
+        <Routes>
         <Route element={<Layout />}>
           <Route
             index
@@ -105,7 +107,8 @@ export default function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
-      </Routes>
+        </Routes>
+      </ErrorBoundary>
 
       <CartDrawer />
       <AuthModal />

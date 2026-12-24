@@ -1,10 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
-import { useProductDetailQuery, resolveProductGallery } from "@/features/catalog";
+import {
+  trackRecentViewedSlug,
+  useProductDetailQuery,
+  resolveProductGallery,
+} from "@/features/catalog";
 import { useCart, useCartDrawerStore } from "@/features/cart";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
@@ -50,6 +54,10 @@ export default function ProductDetailPage() {
   const openCartDrawer = useCartDrawerStore((s) => s.open);
 
   const product = productQuery.data;
+
+  useEffect(() => {
+    if (product?.slug) trackRecentViewedSlug(product.slug);
+  }, [product?.slug]);
 
   const gallery = useMemo(() => {
     if (!product) return [];

@@ -5,6 +5,10 @@ export {
 } from "./catalogApi";
 export { useEditionStore, type EditionCode } from "./editionStore";
 export {
+  getRecentViewedSlugs,
+  trackRecentViewedSlug,
+} from "./recentViewed";
+export {
   formatEditDisplay,
   isPlaceholderImageUrl,
   resolveProductGallery,
