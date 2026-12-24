@@ -4,6 +4,7 @@ import type {
   ProductReview,
   ProductReviewsSummary,
   ReviewEligibility,
+  SizeTwinResponse,
 } from "./types";
 
 export const reviewApi = {
@@ -11,6 +12,11 @@ export const reviewApi = {
     apiClient.get<ProductReviewsSummary>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, {
       skipAuth: true,
     }),
+  fetchSizeTwin: (slug: string, heightCm: number, weightKg: number) =>
+    apiClient.get<SizeTwinResponse>(
+      `/api/v1/products/${encodeURIComponent(slug)}/size-twin?heightCm=${heightCm}&weightKg=${weightKg}`,
+      { skipAuth: true },
+    ),
   fetchReviewEligibility: (slug: string) =>
     apiClient.get<ReviewEligibility>(
       `/api/v1/products/${encodeURIComponent(slug)}/reviews/eligibility`,
