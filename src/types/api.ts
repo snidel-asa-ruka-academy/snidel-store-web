@@ -194,6 +194,7 @@ export interface PlaceOrderRequest {
   shippingAddress?: string | null;
   paymentMethod: PaymentMethod;
   note?: string | null;
+  voucherCode?: string | null;
 }
 
 export interface GuestOrderItemInput {
@@ -209,6 +210,7 @@ export interface PlaceGuestOrderRequest {
   shippingAddress: string;
   paymentMethod: PaymentMethod;
   note?: string | null;
+  voucherCode?: string | null;
   items: GuestOrderItemInput[];
 }
 
@@ -262,6 +264,7 @@ export interface Order {
   recipientPhone: string;
   shippingAddress: string;
   note?: string | null;
+  voucherCode?: string | null;
   cancelReason?: string | null;
   cancelledBy?: ActorType | null;
   items: OrderItem[];

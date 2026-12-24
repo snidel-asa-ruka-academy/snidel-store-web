@@ -8,6 +8,10 @@ import {
   usePlaceGuestOrderMutation,
   usePlaceOrderMutation,
 } from "@/features/orders/useOrderQueries";
+import {
+  estimateShippingFee,
+  useVoucherPreviewQuery,
+} from "@/features/voucher";
 import { formatVnd } from "@/lib/format";
 import { generateIdempotencyKey } from "@/lib/idempotency";
 import type {
@@ -24,6 +28,7 @@ import {
   type ShippingMethod,
 } from "./CheckoutSteps";
 import { CheckoutSummary } from "./CheckoutSummary";
+import { VoucherSection } from "./VoucherSection";
 
 interface FormValues {
   recipientName: string;
@@ -102,6 +107,21 @@ function addressToFormValues(address: Address): Partial<FormValues> {
   };
 }
 
+function extractVoucherOrderError(error: ApiError): string | null {
+  if (error.status !== 400 && error.status !== 409) return null;
+  const fieldError = error.errors?.voucherCode;
+  const isVoucherError =
+    Boolean(fieldError) ||
+    error.field === "voucherCode" ||
+    Boolean(error.code && error.code.startsWith("VOUCHER"));
+  if (!isVoucherError) return null;
+  return (
+    fieldError ||
+    error.detail ||
+    "Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng. Vui lòng chọn mã khác."
+  );
+}
+
 export function CheckoutForm() {
   const navigate = useNavigate();
   const cart = useCart();
@@ -120,7 +140,48 @@ export function CheckoutForm() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | null>(null);
+  const [voucherSubmitError, setVoucherSubmitError] = useState<string | null>(null);
   const formId = useId().replace(/:/g, "");
+
+  const estimatedShippingFee = estimateShippingFee(cart.subtotal);
+  const voucherPreviewQuery = useVoucherPreviewQuery(
+    appliedVoucherCode,
+    cart.subtotal,
+    estimatedShippingFee,
+  );
+  const appliedVoucherPreview =
+    appliedVoucherCode && voucherPreviewQuery.data?.valid ? voucherPreviewQuery.data : null;
+  const voucherPreviewError = useMemo(() => {
+    if (!appliedVoucherCode || voucherPreviewQuery.isLoading) return null;
+    if (voucherPreviewQuery.isError) {
+      const err = voucherPreviewQuery.error;
+      if (err instanceof ApiError) {
+        return err.detail || "Không thể kiểm tra mã giảm giá. Vui lòng thử lại.";
+      }
+      return "Không thể kiểm tra mã giảm giá. Vui lòng thử lại.";
+    }
+    if (voucherPreviewQuery.data && !voucherPreviewQuery.data.valid) {
+      return voucherPreviewQuery.data.reason ?? "Mã giảm giá không hợp lệ.";
+    }
+    return null;
+  }, [
+    appliedVoucherCode,
+    voucherPreviewQuery.isLoading,
+    voucherPreviewQuery.isError,
+    voucherPreviewQuery.error,
+    voucherPreviewQuery.data,
+  ]);
+
+  const handleApplyVoucher = (code: string) => {
+    setVoucherSubmitError(null);
+    setAppliedVoucherCode(code);
+  };
+
+  const handleClearVoucher = () => {
+    setVoucherSubmitError(null);
+    setAppliedVoucherCode(null);
+  };
 
   const addresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
 
@@ -215,6 +276,7 @@ export function CheckoutForm() {
 
     setIsSubmitting(true);
     try {
+      const voucherCode = appliedVoucherPreview?.code ?? null;
       let response: PlaceOrderResponse;
       if (isGuest) {
         response = await placeGuestOrderMutation.mutateAsync({
@@ -227,6 +289,7 @@ export function CheckoutForm() {
             shippingAddress,
             paymentMethod,
             note: noteWithShipping,
+            voucherCode,
             items: cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
           },
         });
@@ -243,6 +306,7 @@ export function CheckoutForm() {
                 addressId: Number(selectedAddressId),
                 paymentMethod,
                 note: noteWithShipping,
+                voucherCode,
               }
             : {
                 recipientName: values.recipientName.trim(),
@@ -250,6 +314,7 @@ export function CheckoutForm() {
                 shippingAddress,
                 paymentMethod,
                 note: noteWithShipping,
+                voucherCode,
               },
         });
         setIdempotencyKey(generateIdempotencyKey());
@@ -261,6 +326,13 @@ export function CheckoutForm() {
       });
     } catch (error) {
       if (error instanceof ApiError) {
+        const voucherOrderError = extractVoucherOrderError(error);
+        if (voucherOrderError) {
+          setVoucherSubmitError(voucherOrderError);
+          setSubmitError(voucherOrderError);
+          setIdempotencyKey(generateIdempotencyKey());
+          return;
+        }
         if (error.errors && Object.keys(error.errors).length > 0) {
           const mapped: FormErrors = {};
           for (const [key, message] of Object.entries(error.errors)) {
@@ -319,6 +391,7 @@ export function CheckoutForm() {
         <CheckoutSummary
           items={cart.items}
           subtotal={cart.subtotal}
+          voucherPreview={appliedVoucherPreview}
           isMobileCollapsible
         />
       </div>
@@ -503,6 +576,19 @@ export function CheckoutForm() {
             <PaymentOptions value={paymentMethod} onChange={setPaymentMethod} />
           </CheckoutSection>
 
+          <CheckoutSection number="—" title="Mã giảm giá" current={false}>
+            <VoucherSection
+              subtotal={cart.subtotal}
+              appliedCode={appliedVoucherCode}
+              preview={appliedVoucherPreview}
+              isChecking={voucherPreviewQuery.isFetching && Boolean(appliedVoucherCode)}
+              previewError={voucherPreviewError}
+              submitError={voucherSubmitError}
+              onApply={handleApplyVoucher}
+              onClear={handleClearVoucher}
+            />
+          </CheckoutSection>
+
           <div className="hidden lg:block">
             <Button type="submit" variant="primary" fullWidth loading={isSubmitting}>
               Đặt hàng · {cart.totalQuantity} sản phẩm
@@ -514,7 +600,11 @@ export function CheckoutForm() {
         </form>
 
         <div className="hidden min-w-0 lg:sticky lg:top-28 lg:block">
-          <CheckoutSummary items={cart.items} subtotal={cart.subtotal} />
+          <CheckoutSummary
+            items={cart.items}
+            subtotal={cart.subtotal}
+            voucherPreview={appliedVoucherPreview}
+          />
           <Button
             type="submit"
             form={`${formId}-form`}

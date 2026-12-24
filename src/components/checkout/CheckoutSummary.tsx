@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { resolveProductImage } from "@/features/catalog";
 import type { UnifiedCartItem } from "@/features/cart";
+import type { VoucherPreview } from "@/features/voucher";
 import { formatVnd } from "@/lib/format";
 
 export interface CheckoutSummaryProps {
@@ -10,7 +11,24 @@ export interface CheckoutSummaryProps {
   /** Shipping fee from the created order response, when known. */
   shippingFee?: number | null;
   total?: number | null;
+  /** Validated voucher preview, when a voucher has been applied. */
+  voucherPreview?: VoucherPreview | null;
   isMobileCollapsible?: boolean;
+}
+
+function resolveSummaryTotal(
+  subtotal: number,
+  shippingFee: number | null | undefined,
+  total: number | null | undefined,
+  voucherPreview: VoucherPreview | null | undefined,
+): number {
+  if (total != null) return total;
+  const validVoucher = voucherPreview?.valid ? voucherPreview : null;
+  const discountAmount = validVoucher?.discountAmount ?? 0;
+  const shippingDiscount = validVoucher?.shippingDiscount ?? 0;
+  const effectiveShippingFee =
+    shippingFee != null ? Math.max(0, shippingFee - shippingDiscount) : 0;
+  return Math.max(0, subtotal + effectiveShippingFee - discountAmount);
 }
 
 function SummaryBody({
@@ -18,8 +36,15 @@ function SummaryBody({
   subtotal,
   shippingFee,
   total,
+  voucherPreview,
 }: Omit<CheckoutSummaryProps, "isMobileCollapsible">) {
-  const resolvedTotal = total ?? (shippingFee != null ? subtotal + shippingFee : subtotal);
+  const validVoucher = voucherPreview?.valid ? voucherPreview : null;
+  const discountAmount = validVoucher?.discountAmount ?? 0;
+  const shippingDiscount = validVoucher?.shippingDiscount ?? 0;
+  const isFreeShippingVoucher = validVoucher?.discountType === "FREESHIP";
+  const effectiveShippingFee =
+    shippingFee != null ? Math.max(0, shippingFee - shippingDiscount) : null;
+  const resolvedTotal = resolveSummaryTotal(subtotal, shippingFee, total, voucherPreview);
 
   return (
     <div>
@@ -58,9 +83,37 @@ function SummaryBody({
         <div className="flex justify-between">
           <dt className="text-[#7A6658]">Phí vận chuyển</dt>
           <dd className="tabular-nums">
-            {shippingFee == null ? "Tính khi đặt hàng" : formatVnd(shippingFee)}
+            {shippingFee == null
+              ? isFreeShippingVoucher
+                ? "Miễn phí"
+                : "Tính khi đặt hàng"
+              : formatVnd(effectiveShippingFee ?? 0)}
           </dd>
         </div>
+        {validVoucher && discountAmount > 0 ? (
+          <div className="flex justify-between">
+            <dt className="text-[#7A6658]">
+              Giảm giá voucher{" "}
+              <span className="text-[11px] font-semibold tracking-[0.04em] text-[#1F1B1A]">
+                {validVoucher.code}
+              </span>
+            </dt>
+            <dd className="text-[#5B7A67] tabular-nums">−{formatVnd(discountAmount)}</dd>
+          </div>
+        ) : null}
+        {validVoucher && isFreeShippingVoucher ? (
+          <div className="flex justify-between">
+            <dt className="text-[#7A6658]">
+              Miễn phí vận chuyển{" "}
+              <span className="text-[11px] font-semibold tracking-[0.04em] text-[#1F1B1A]">
+                {validVoucher.code}
+              </span>
+            </dt>
+            <dd className="text-[#5B7A67] tabular-nums">
+              {shippingDiscount > 0 ? `−${formatVnd(shippingDiscount)}` : "Đã áp dụng"}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-baseline justify-between border-t border-[#D4C9BC]/70 pt-3">
           <dt className="font-semibold text-[#1F1B1A]">Tổng cộng</dt>
           <dd className="text-lg font-semibold text-[#1F1B1A] tabular-nums">
@@ -70,7 +123,9 @@ function SummaryBody({
       </dl>
       {shippingFee == null ? (
         <p className="mt-2 text-xs text-[#7A6658]">
-          Phí vận chuyển cuối cùng sẽ được xác nhận trong đơn hàng sau khi đặt.
+          {isFreeShippingVoucher
+            ? `Phí vận chuyển được miễn phí theo mã ${validVoucher?.code ?? ""} và xác nhận khi đặt hàng.`
+            : "Phí vận chuyển cuối cùng sẽ được xác nhận trong đơn hàng sau khi đặt."}
         </p>
       ) : null}
     </div>
@@ -82,10 +137,11 @@ export function CheckoutSummary({
   subtotal,
   shippingFee,
   total,
+  voucherPreview,
   isMobileCollapsible = false,
 }: CheckoutSummaryProps) {
   const [expanded, setExpanded] = useState(false);
-  const resolvedTotal = total ?? (shippingFee != null ? subtotal + shippingFee : subtotal);
+  const resolvedTotal = resolveSummaryTotal(subtotal, shippingFee, total, voucherPreview);
 
   if (isMobileCollapsible) {
     return (
@@ -110,7 +166,13 @@ export function CheckoutSummary({
         </button>
         {expanded ? (
           <div className="border-t border-[#D4C9BC]/70 px-4 pb-4">
-            <SummaryBody items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} />
+            <SummaryBody
+              items={items}
+              subtotal={subtotal}
+              shippingFee={shippingFee}
+              total={total}
+              voucherPreview={voucherPreview}
+            />
           </div>
         ) : null}
       </div>
@@ -121,7 +183,13 @@ export function CheckoutSummary({
     <div className="rounded-sm border border-[#D4C9BC] bg-[#F3EDE4] p-5">
       <h2 className="font-display text-xl text-[#1F1B1A] italic">Đơn hàng của bạn</h2>
       <div className="mt-2">
-        <SummaryBody items={items} subtotal={subtotal} shippingFee={shippingFee} total={total} />
+        <SummaryBody
+          items={items}
+          subtotal={subtotal}
+          shippingFee={shippingFee}
+          total={total}
+          voucherPreview={voucherPreview}
+        />
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import {
   useCartDrawerStore,
   type UnifiedCartItem,
 } from "@/features/cart";
+import { VoucherTeaser } from "@/features/voucher";
 import { formatVnd } from "@/lib/format";
 
 function CartItemRow({ item }: { item: UnifiedCartItem }) {
@@ -312,6 +313,7 @@ export function CartDrawer() {
             </div>
 
             <footer className="border-t border-[#D4C9BC] px-5 pt-4 pb-5">
+              <VoucherTeaser subtotal={cart.subtotal} className="mb-4" />
               <div className="flex items-baseline justify-between">
                 <p className="text-sm text-[#1F1B1A]">Tạm tính</p>
                 <p className="text-lg font-semibold text-[#1F1B1A] tabular-nums">
