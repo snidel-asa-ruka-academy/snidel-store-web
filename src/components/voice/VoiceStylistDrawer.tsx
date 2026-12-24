@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import {
   BadgeCheck,
+  ImagePlus,
   Mic,
   MicOff,
   Send,
@@ -17,6 +18,7 @@ import {
   useVoiceDrawerStore,
   useVoiceStylist,
   type VoiceAddToCartAction,
+  type VoiceComparisonCard,
   type VoiceOutfitCard,
   type VoiceOutfitItem,
   type VoiceOutfitItemVariant,
@@ -249,6 +251,82 @@ function OutfitLookbookCard({
   );
 }
 
+function ComparisonTableCard({
+  comparison,
+  editionCode,
+  onOpenProduct,
+}: {
+  comparison: VoiceComparisonCard;
+  editionCode?: string;
+  onOpenProduct: (slug: string) => void;
+}) {
+  return (
+    <section
+      aria-label={`So sánh: ${comparison.title}`}
+      className="w-full max-w-[92%] rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] p-4 text-[#1F1B1A] shadow-[0_10px_28px_-22px_rgba(31,27,26,0.45)]"
+    >
+      <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+        <Sparkles className="h-3 w-3" aria-hidden="true" />
+        So sánh
+      </p>
+      <h3 className="mt-1 font-display text-xl leading-snug italic">{comparison.title}</h3>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[420px] border-collapse text-left text-[12px]">
+          <thead>
+            <tr className="border-y border-[#D4C9BC] text-[10px] tracking-[0.14em] text-[#7A6658] uppercase">
+              <th scope="col" className="py-2 pr-3 font-semibold">Sản phẩm</th>
+              <th scope="col" className="py-2 pr-3 font-semibold">Giá</th>
+              <th scope="col" className="py-2 pr-3 font-semibold">Edition</th>
+              <th scope="col" className="py-2 pr-3 font-semibold">Tình trạng</th>
+              <th scope="col" className="py-2 pr-3 font-semibold">Điểm nhấn</th>
+              <th scope="col" className="py-2 font-semibold">Xem</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#D4C9BC]/70">
+            {comparison.items.map((item) => (
+              <tr key={item.slug} className="align-top">
+                <th scope="row" className="py-2.5 pr-3 font-medium">
+                  <span className="flex items-center gap-2">
+                    <img
+                      src={resolveProductImage(item.slug, item.primaryImageUrl, item.editionCode ?? editionCode)}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="h-12 w-9 shrink-0 rounded-sm bg-[#F3EDE4] object-cover"
+                    />
+                    <span className="leading-snug">{item.name}</span>
+                  </span>
+                </th>
+                <td className="py-2.5 pr-3 whitespace-nowrap font-semibold tabular-nums">
+                  {formatVnd(item.basePrice)}
+                </td>
+                <td className="py-2.5 pr-3 whitespace-nowrap text-[#7A6658]">
+                  {item.editionCode ?? "—"}
+                </td>
+                <td className="py-2.5 pr-3 whitespace-nowrap">
+                  <Badge label={item.inStock ? "Còn hàng" : "Hết hàng"} tone={item.inStock ? "mint" : "cream"} />
+                </td>
+                <td className="py-2.5 pr-3 leading-relaxed text-[#7A6658]">
+                  {item.highlight ?? "—"}
+                </td>
+                <td className="py-2.5 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onOpenProduct(item.slug)}
+                    className="cursor-pointer font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                  >
+                    Xem sản phẩm
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function VoiceStylistDrawer() {
   const navigate = useNavigate();
   const editionCode = useEditionStore((s) => s.editionCode);
@@ -260,8 +338,21 @@ export function VoiceStylistDrawer() {
 
   const [draft, setDraft] = useState("");
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [pendingImage, setPendingImage] = useState<File | null>(null);
+  const [pendingImageUrl, setPendingImageUrl] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!pendingImage) {
+      setPendingImageUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(pendingImage);
+    setPendingImageUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [pendingImage]);
 
   const voice = useVoiceStylist(editionCode, {
     onOpenProduct: (slug) => {
@@ -322,6 +413,7 @@ export function VoiceStylistDrawer() {
     startRecording,
     stopAndSendRecording,
     submitText,
+    sendImage,
     stopAll,
     pendingOpenAction,
     actionFeedback,
@@ -380,10 +472,24 @@ export function VoiceStylistDrawer() {
 
   async function handleTextSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isBusy) return;
+    if (pendingImage) {
+      const image = pendingImage;
+      const question = draft.trim();
+      setDraft("");
+      if (await sendImage(image, question || undefined)) setPendingImage(null);
+      return;
+    }
     const text = draft.trim();
-    if (!text || isBusy) return;
+    if (!text) return;
     setDraft("");
     await submitText(text);
+  }
+
+  function handleImagePick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) setPendingImage(file);
   }
 
   async function handleMicToggle() {
@@ -571,6 +677,16 @@ export function VoiceStylistDrawer() {
                       onAddOutfitToCart={addOutfitToCart}
                     />
                   ) : null}
+
+                  {message.role === "assistant" &&
+                  message.comparison &&
+                  message.comparison.items.length > 0 ? (
+                    <ComparisonTableCard
+                      comparison={message.comparison}
+                      editionCode={editionCode}
+                      onOpenProduct={handleOpenProduct}
+                    />
+                  ) : null}
                 </div>
               ))}
 
@@ -741,7 +857,49 @@ export function VoiceStylistDrawer() {
         ) : null}
 
         <form onSubmit={handleTextSubmit} className="border-t border-[#D4C9BC] px-5 py-4">
+          {pendingImage ? (
+            <div className="mb-3 flex items-center gap-3 border border-[#D4C9BC] bg-white px-3 py-2">
+              {pendingImageUrl ? (
+                <img
+                  src={pendingImageUrl}
+                  alt="Ảnh xem trước"
+                  className="h-12 w-10 shrink-0 rounded-sm bg-[#F3EDE4] object-cover"
+                />
+              ) : null}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium text-[#1F1B1A]">{pendingImage.name}</p>
+                <p className="text-[11px] text-[#7A6658]">
+                  {Math.max(1, Math.round(pendingImage.size / 1024))} KB · sẵn sàng gửi cùng câu hỏi
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingImage(null)}
+                aria-label="Bỏ ảnh đã chọn"
+                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4C9BC] text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : null}
           <div className="flex items-center gap-2">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={handleImagePick}
+              aria-label="Chọn ảnh để Stylist tư vấn"
+            />
+            <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              disabled={isBusy}
+              aria-label="Gửi ảnh cho Stylist"
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#D4C9BC] bg-white text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+            </button>
             <button
               type="button"
               onClick={() => void handleMicToggle()}
@@ -775,7 +933,7 @@ export function VoiceStylistDrawer() {
                 disabled={isBusy}
               />
             </div>
-            <Button type="submit" variant="primary" disabled={!draft.trim() || isBusy} className="shrink-0 px-4" aria-label="Gửi câu hỏi">
+            <Button type="submit" variant="primary" disabled={(!draft.trim() && !pendingImage) || isBusy} className="shrink-0 px-4" aria-label="Gửi câu hỏi">
               <Send className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Gửi</span>
             </Button>

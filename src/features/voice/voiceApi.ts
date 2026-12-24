@@ -1,7 +1,10 @@
 import { ApiError, type ProblemDetail } from "@/types/problemDetail";
 import { getFirebaseIdToken } from "@/lib/firebase";
+import { getRecentViewedSlugs } from "@/features/catalog/recentViewed";
 import type {
   VoiceAction,
+  VoiceComparisonCard,
+  VoiceComparisonItem,
   VoiceFilterCatalogAction,
   VoiceHistoryMessage,
   VoiceOutfitCard,
@@ -260,6 +263,37 @@ export function parseVoiceOutfit(raw: string | null): VoiceOutfitCard | undefine
   return { title, reason, items };
 }
 
+function parseComparisonItem(raw: unknown): VoiceComparisonItem | undefined {
+  if (!isRecord(raw)) return undefined;
+  const slug = optionalTrimmedString(raw.slug);
+  const name = optionalTrimmedString(raw.name) ?? optionalTrimmedString(raw.productName);
+  const basePrice = finiteNumber(raw.basePrice) ?? finiteNumber(raw.price);
+  if (!slug || !name || basePrice === undefined || basePrice < 0 || typeof raw.inStock !== "boolean")
+    return undefined;
+  const item: VoiceComparisonItem = { slug, name, basePrice, inStock: raw.inStock };
+  const editionCode = optionalTrimmedString(raw.editionCode);
+  const primaryImageUrl =
+    optionalTrimmedString(raw.primaryImageUrl) ?? optionalTrimmedString(raw.imageUrl);
+  const highlight = optionalTrimmedString(raw.highlight);
+  if (editionCode) item.editionCode = editionCode;
+  if (primaryImageUrl) item.primaryImageUrl = primaryImageUrl;
+  if (highlight) item.highlight = highlight;
+  return item;
+}
+
+export function parseVoiceComparison(raw: string | null): VoiceComparisonCard | undefined {
+  const parsed = parseJsonHeader(raw);
+  const root = Array.isArray(parsed) ? parsed[0] : parsed;
+  if (!isRecord(root)) return undefined;
+  const title = optionalTrimmedString(root.title);
+  if (!title || !Array.isArray(root.items)) return undefined;
+  const items = root.items
+    .map(parseComparisonItem)
+    .filter((item): item is VoiceComparisonItem => Boolean(item));
+  if (items.length === 0) return undefined;
+  return { title, items };
+}
+
 async function buildAuthHeaders(): Promise<Record<string, string>> {
   const token = await getFirebaseIdToken().catch(() => null);
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -273,6 +307,7 @@ async function readVoiceTurn(response: Response): Promise<VoiceTurnResult> {
   const products = parseVoiceProducts(response.headers.get("X-Voice-Products"));
   const action = parseVoiceAction(response.headers.get("X-Voice-Action"));
   const outfit = parseVoiceOutfit(response.headers.get("X-Voice-Outfit"));
+  const comparison = parseVoiceComparison(response.headers.get("X-Voice-Comparison"));
   return {
     audioBlob: await response.blob(),
     userText,
@@ -281,6 +316,7 @@ async function readVoiceTurn(response: Response): Promise<VoiceTurnResult> {
     products,
     action,
     outfit,
+    comparison,
   };
 }
 
@@ -301,6 +337,8 @@ export async function sendVoiceAudio({
   const form = new FormData();
   form.append("audio", audioBlob, fileName);
   form.append("history", JSON.stringify(trimVoiceHistory(history)));
+  const recentSlugs = getRecentViewedSlugs();
+  if (recentSlugs.length > 0) form.append("recentSlugs", JSON.stringify(recentSlugs));
   if (editionCode) form.append("editionCode", editionCode);
   const headers = await buildAuthHeaders();
   const response = await fetch(`${baseUrl}/api/v1/voice/stylist`, {
@@ -318,6 +356,7 @@ export async function sendVoiceText({
   editionCode,
   signal,
 }: VoiceRequestOptions & { text: string }): Promise<VoiceTurnResult> {
+  const recentSlugs = getRecentViewedSlugs();
   const headers = await buildAuthHeaders();
   const response = await fetch(`${baseUrl}/api/v1/voice/chat-tts`, {
     method: "POST",
@@ -330,7 +369,36 @@ export async function sendVoiceText({
       text,
       history: trimVoiceHistory(history),
       ...(editionCode ? { editionCode } : {}),
+      ...(recentSlugs.length > 0 ? { recentSlugs } : {}),
     }),
+    signal,
+  });
+  return readVoiceTurn(response);
+}
+
+export async function sendVoiceImageStylist({
+  image,
+  question,
+  editionCode,
+  signal,
+}: {
+  image: File;
+  question?: string;
+  editionCode?: string;
+  signal?: AbortSignal;
+}): Promise<VoiceTurnResult> {
+  const form = new FormData();
+  form.append("image", image, image.name || "stylist-image");
+  const cleanQuestion = question?.trim();
+  if (cleanQuestion) form.append("question", cleanQuestion);
+  if (editionCode) form.append("editionCode", editionCode);
+  const recentSlugs = getRecentViewedSlugs();
+  if (recentSlugs.length > 0) form.append("recentSlugs", JSON.stringify(recentSlugs));
+  const headers = await buildAuthHeaders();
+  const response = await fetch(`${baseUrl}/api/v1/voice/image-stylist`, {
+    method: "POST",
+    headers,
+    body: form,
     signal,
   });
   return readVoiceTurn(response);

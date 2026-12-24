@@ -14,7 +14,13 @@ import type {
   VoiceStatusResponse,
   VoiceStylistState,
 } from "./types";
-import { getVoiceStatus, sendVoiceAudio, sendVoiceText, trimVoiceHistory } from "./voiceApi";
+import {
+  getVoiceStatus,
+  sendVoiceAudio,
+  sendVoiceImageStylist,
+  sendVoiceText,
+  trimVoiceHistory,
+} from "./voiceApi";
 
 interface SpeechRecognitionResultLike {
   [index: number]: { transcript: string };
@@ -37,6 +43,8 @@ interface SpeechWindow extends Window {
   webkitSpeechRecognition?: new () => SpeechRecognitionLike;
 }
 
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const VAD_SPEECH_THRESHOLD = 0.018;
 const VAD_SILENCE_MS = 1500;
 const MAX_RECORDING_MS = 30_000;
@@ -363,6 +371,7 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
           products: result.products,
           action: result.action,
           outfit: result.outfit,
+          comparison: result.comparison,
           createdAt: new Date().toISOString(),
         },
       ]);
@@ -475,6 +484,49 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
       }
     },
     [editionCode, messages, playTurn, stopAll],
+  );
+
+  const sendImage = useCallback(
+    async (file: File, question?: string): Promise<boolean> => {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        setError("Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP. Vui lòng chọn ảnh khác.");
+        return false;
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        setError("Ảnh vượt quá dung lượng 5 MB. Vui lòng chọn ảnh nhỏ hơn.");
+        return false;
+      }
+      if (file.size === 0) {
+        setError("Ảnh không hợp lệ hoặc rỗng. Vui lòng chọn ảnh khác.");
+        return false;
+      }
+      stopAll();
+      setError(null);
+      setState("processing");
+      const controller = new AbortController();
+      abortRef.current = controller;
+      try {
+        const result = await sendVoiceImageStylist({
+          image: file,
+          question,
+          editionCode,
+          signal: controller.signal,
+        });
+        await playTurn({
+          ...result,
+          userText: result.userText || question?.trim() || "Ảnh bạn vừa gửi",
+        });
+        return true;
+      } catch (caught) {
+        if (controller.signal.aborted) return false;
+        setState("error");
+        setError(caught instanceof Error ? caught.message : "Không gửi được ảnh.");
+        return false;
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+      }
+    },
+    [editionCode, playTurn, stopAll],
   );
 
   const resetRecordingIndicators = useCallback(() => {
@@ -719,6 +771,7 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
     stopAndSendRecording,
     startSpeechFallback,
     submitText,
+    sendImage,
     stopAll,
     pendingOpenAction,
     actionFeedback,

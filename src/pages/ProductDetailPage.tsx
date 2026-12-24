@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Button } from "@/components/ui";
+import { BellRing, Check } from "lucide-react";
+import { Button, Input } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
 import {
+  subscribeRestockAlert,
   trackRecentViewedSlug,
   useProductDetailQuery,
   resolveProductGallery,
@@ -12,6 +14,7 @@ import {
 import { useCart, useCartDrawerStore } from "@/features/cart";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
+import { isApiError } from "@/types/problemDetail";
 import type { ProductVariant } from "@/types/api";
 
 function pickDefaultVariant(variants: ProductVariant[]): ProductVariant | null {
@@ -19,6 +22,143 @@ function pickDefaultVariant(variants: ProductVariant[]): ProductVariant | null {
   const inStock = active.find((v) => v.stock > 0);
   if (inStock) return inStock;
   return active[0] ?? variants[0] ?? null;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function RestockAlertCard({ variant }: { variant: ProductVariant }) {
+  const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [subscribedEmail, setSubscribedEmail] = useState<string | null>(null);
+
+  // Variant change resets the form so the success copy never refers to a different size.
+  useEffect(() => {
+    setEmail("");
+    setError(null);
+    setSubscribedEmail(null);
+  }, [variant.id]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    const trimmed = email.trim();
+    if (!EMAIL_PATTERN.test(trimmed)) {
+      setError("Vui lòng nhập địa chỉ email hợp lệ để nhận thông báo.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const subscription = await subscribeRestockAlert({ variantId: variant.id, email: trimmed });
+      // Backend returns the existing row for duplicates, so this also covers re-subscribing.
+      setSubscribedEmail(subscription.email || trimmed);
+    } catch (caught) {
+      if (isApiError(caught)) {
+        if (caught.status === 429) {
+          setError(
+            caught.retryAfterSeconds
+              ? `Bạn đã đăng ký quá nhiều lần. Vui lòng thử lại sau ${caught.retryAfterSeconds} giây.`
+              : "Bạn đã đăng ký quá nhiều lần. Vui lòng thử lại sau ít phút.",
+          );
+          return;
+        }
+        if (caught.status === 404) {
+          setError("Không tìm thấy biến thể này. Vui lòng tải lại trang và thử lại.");
+          return;
+        }
+        if (caught.status === 400) {
+          const fieldError = caught.errors?.email ?? caught.errors?.variantId;
+          setError(fieldError ?? caught.detail);
+          return;
+        }
+        setError(caught.detail || "Không thể đăng ký nhận thông báo. Vui lòng thử lại.");
+        return;
+      }
+      setError("Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby={`restock-title-${variant.id}`}
+      className="mt-6 rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] p-5"
+    >
+      <p className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+        <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+        Có hàng trở lại
+      </p>
+      <h2
+        id={`restock-title-${variant.id}`}
+        className="mt-1.5 font-display text-2xl leading-snug text-[#1F1B1A] italic"
+      >
+        Nhận thông báo khi có hàng lại
+      </h2>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-[#7A6658]">
+        Size <span className="font-medium text-[#1F1B1A]">{variant.size}</span>
+        {variant.colorName ? ` · ${variant.colorName}` : ""} hiện đã hết hàng. Để lại email, chúng
+        tôi sẽ báo ngay khi sản phẩm về kho.
+      </p>
+
+      {subscribedEmail ? (
+        <div role="status" className="mt-4 flex items-start gap-2.5 border border-[#2D6A4F]/30 bg-[#CDE0D5]/50 px-4 py-3">
+          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2D6A4F]" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-sm leading-relaxed text-[#1F1B1A]">
+              Đã đăng ký nhận thông báo khi size {variant.size} có hàng lại.
+            </p>
+            <p className="mt-0.5 text-[12px] text-[#7A6658]">
+              Chúng tôi sẽ gửi email tới <span className="font-medium text-[#1F1B1A]">{subscribedEmail}</span>.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-4">
+          <label htmlFor={`restock-email-${variant.id}`} className="text-[13px] font-medium text-[#1F1B1A]">
+            Email của bạn
+          </label>
+          <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row">
+            <Input
+              id={`restock-email-${variant.id}`}
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              placeholder="ban@email.com"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError(null);
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? `restock-error-${variant.id}` : undefined}
+              disabled={submitting}
+              maxLength={255}
+              required
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              loading={submitting}
+              disabled={!email.trim()}
+              className="shrink-0"
+            >
+              {submitting ? "Đang đăng ký…" : "Đăng ký nhận tin"}
+            </Button>
+          </div>
+          {error ? (
+            <p id={`restock-error-${variant.id}`} role="alert" className="mt-2 text-[13px] leading-relaxed text-[#9F2D37]">
+              {error}
+            </p>
+          ) : null}
+          <p className="mt-2 text-[12px] leading-relaxed text-[#7A6658]">
+            Mỗi email chỉ đăng ký một lần cho size này — đăng ký lại sẽ không bị trùng.
+          </p>
+        </form>
+      )}
+    </section>
+  );
 }
 
 function PdpSkeleton() {
@@ -199,6 +339,9 @@ export default function ProductDetailPage() {
             onBuyNow={() => void handleBuyNow()}
             isAdding={isAdding}
           />
+          {selectedVariant && selectedVariant.stock <= 0 ? (
+            <RestockAlertCard variant={selectedVariant} />
+          ) : null}
         </div>
       </div>
 

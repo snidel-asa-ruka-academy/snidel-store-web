@@ -12,6 +12,7 @@ export interface VoiceMessage extends VoiceHistoryMessage {
   products?: VoiceProductCard[];
   action?: VoiceAction;
   outfit?: VoiceOutfitCard;
+  comparison?: VoiceComparisonCard;
 }
 
 export interface VoiceProductCard { id: number; name: string; slug: string; editionCode?: string | null; basePrice: number; primaryImageUrl?: string | null; inStock: boolean; }
@@ -37,6 +38,19 @@ export interface VoiceOutfitCard {
   title: string;
   reason: string;
   items: VoiceOutfitItem[];
+}
+export interface VoiceComparisonItem {
+  slug: string;
+  name: string;
+  editionCode?: string | null;
+  basePrice: number;
+  primaryImageUrl?: string | null;
+  inStock: boolean;
+  highlight?: string | null;
+}
+export interface VoiceComparisonCard {
+  title: string;
+  items: VoiceComparisonItem[];
 }
 export interface VoiceOpenProductAction { type: "OPEN_PRODUCT"; slug: string; productName: string; }
 export interface VoiceAddToCartAction { type: "ADD_TO_CART"; slug: string; productId: number; productName: string; variantId: number; sku: string; colorName: string; colorHex?: string | null; size: string; imageUrl?: string | null; unitPrice: number; quantity: number; availableStock: number; }
@@ -76,4 +90,5 @@ export interface VoiceTurnResult {
   products?: VoiceProductCard[];
   action?: VoiceAction;
   outfit?: VoiceOutfitCard;
+  comparison?: VoiceComparisonCard;
 }
