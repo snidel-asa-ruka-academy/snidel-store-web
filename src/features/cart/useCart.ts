@@ -16,7 +16,7 @@ export const CART_QUERY_KEYS = {
   cart: ["cart"] as const,
 };
 
-export const FREE_SHIPPING_THRESHOLD = 1500000;
+export const FREE_SHIPPING_THRESHOLD = 2_000_000;
 
 const EMPTY_CART: Cart = {
   items: [],

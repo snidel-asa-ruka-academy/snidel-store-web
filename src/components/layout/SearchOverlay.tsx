@@ -81,8 +81,8 @@ export function SearchOverlay({ open, onClose, triggerRef }: SearchOverlayProps)
   const goToCollection = (index: number) => {
     const suggestion = COLLECTION_SUGGESTIONS[index];
     const params = new URLSearchParams();
-    if (suggestion.editionCode) params.set("edition", suggestion.editionCode);
-    if (suggestion.editLabel) params.set("edit", suggestion.editLabel);
+    if (suggestion.editionCode) params.set("editionCode", suggestion.editionCode);
+    if (suggestion.editLabel) params.set("editLabel", suggestion.editLabel);
     onClose();
     navigate(`/shop${params.toString() ? `?${params.toString()}` : ""}`);
   };
