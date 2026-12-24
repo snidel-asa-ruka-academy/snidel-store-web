@@ -1,0 +1,33 @@
+export type ReturnRequestType = "EXCHANGE_SIZE" | "RETURN_REFUND" | "DEFECT_REPORT";
+
+export type ReturnRequestStatus = "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
+
+export interface ReturnRequest {
+  id: number;
+  orderId: number;
+  orderCode: string;
+  orderItemId?: number | null;
+  productName: string;
+  currentSize?: string | null;
+  requestedType: ReturnRequestType;
+  requestedSize?: string | null;
+  reason: string;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+  status: ReturnRequestStatus;
+  adminNote?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateReturnPayload {
+  orderCode: string;
+  orderItemId?: number;
+  productName: string;
+  currentSize?: string | null;
+  requestedType: ReturnRequestType;
+  requestedSize?: string | null;
+  reason: string;
+  contactEmail?: string;
+  contactPhone?: string;
+}

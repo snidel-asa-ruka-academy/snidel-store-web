@@ -2,6 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Badge, Button, Field, Input } from "@/components/ui";
 import { useGuestLookupMutation, getOrderStatusMeta, getPaymentStatusMeta } from "@/features/orders";
+import {
+  getReturnStatusMeta,
+  getReturnTypeLabel,
+  useOrderReturnsQuery,
+} from "@/features/aftersales";
+import { CareGuideCard } from "@/components/order/CareGuideCard";
+import { ReturnRequestModal } from "@/components/order/ReturnRequestModal";
 import { resolveProductImage } from "@/features/catalog";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
 import { isApiError } from "@/types/problemDetail";
@@ -23,8 +30,13 @@ export default function GuestOrderLookupPage() {
   const [fieldErrors, setFieldErrors] = useState<{ orderCode?: string; contact?: string }>({});
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [result, setResult] = useState<Order | null>(null);
+  const [lookupContact, setLookupContact] = useState("");
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
 
   const lookupMutation = useGuestLookupMutation();
+  const lookupEmail = lookupContact.includes("@") ? lookupContact : undefined;
+  const returnsQuery = useOrderReturnsQuery(result?.orderCode, lookupEmail, Boolean(result));
+  const returns = returnsQuery.data ?? [];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,6 +57,7 @@ export default function GuestOrderLookupPage() {
 
     try {
       const order = await lookupMutation.mutateAsync({ orderCode: cleanCode, contact: cleanContact });
+      setLookupContact(cleanContact);
       setResult(order);
     } catch (caught) {
       setResult(null);
@@ -156,6 +169,38 @@ export default function GuestOrderLookupPage() {
             </div>
           </dl>
 
+          {returns.length > 0 ? (
+            <section aria-label="Yêu cầu đổi trả" className="mt-6">
+              <h3 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+                Yêu cầu đổi / trả
+              </h3>
+              <ul className="mt-3 flex flex-col gap-2">
+                {returns.map((req) => {
+                  const meta = getReturnStatusMeta(req.status);
+                  return (
+                    <li
+                      key={req.id}
+                      className="flex flex-wrap items-start justify-between gap-2 border border-[#D4C9BC]/80 bg-[#FAF7F2] px-4 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#1F1B1A]">{req.productName}</p>
+                        <p className="mt-0.5 text-[13px] text-[#7A6658]">
+                          {getReturnTypeLabel(req.requestedType)}
+                          {req.requestedSize ? ` → Size ${req.requestedSize}` : ""} ·{" "}
+                          {formatDateTimeVN(req.createdAt)}
+                        </p>
+                        {req.adminNote ? (
+                          <p className="mt-1 text-[13px] text-[#7A6658]">Phản hồi: {req.adminNote}</p>
+                        ) : null}
+                      </div>
+                      <Badge label={meta.label} tone={meta.tone} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+
           <section aria-label="Sản phẩm trong đơn" className="mt-6">
             <h3 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
               Sản phẩm
@@ -181,6 +226,8 @@ export default function GuestOrderLookupPage() {
               ))}
             </ul>
           </section>
+
+          <CareGuideCard items={result.items} className="mt-6" />
 
           <section aria-label="Tiến trình đơn hàng" className="mt-6">
             <h3 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
@@ -209,7 +256,15 @@ export default function GuestOrderLookupPage() {
             )}
           </section>
 
-          <div className="mt-7 border-t border-[#D4C9BC] pt-4">
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4C9BC] pt-4">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setReturnModalOpen(true)}
+              disabled={result.status === "CANCELLED" || result.status === "REJECTED"}
+            >
+              Yêu cầu đổi size / trả hàng
+            </Button>
             <Link
               to={`/orders/${encodeURIComponent(result.orderCode)}`}
               className="text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
@@ -218,6 +273,16 @@ export default function GuestOrderLookupPage() {
             </Link>
           </div>
         </article>
+      ) : null}
+
+      {result ? (
+        <ReturnRequestModal
+          open={returnModalOpen}
+          onClose={() => setReturnModalOpen(false)}
+          order={result}
+          contactEmail={lookupEmail}
+          contactPhone={lookupEmail ? undefined : lookupContact || undefined}
+        />
       ) : null}
 
       <p className="mt-10 text-[13px] text-[#7A6658]">

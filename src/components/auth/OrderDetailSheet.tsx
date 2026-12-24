@@ -7,6 +7,13 @@ import {
   useCancelOrderMutation,
   useOrderDetailQuery,
 } from "@/features/orders";
+import {
+  getReturnStatusMeta,
+  getReturnTypeLabel,
+  useOrderReturnsQuery,
+} from "@/features/aftersales";
+import { CareGuideCard } from "@/components/order/CareGuideCard";
+import { ReturnRequestModal } from "@/components/order/ReturnRequestModal";
 import { resolveProductImage } from "@/features/catalog";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
 import type { Order } from "@/types/api";
@@ -24,13 +31,17 @@ function canCancel(order: Order | undefined): boolean {
 export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) {
   const open = Boolean(orderCode);
   const detailQuery = useOrderDetailQuery(orderCode ?? undefined, open);
+  const returnsQuery = useOrderReturnsQuery(orderCode ?? undefined, undefined, open);
+  const returns = returnsQuery.data ?? [];
   const cancelMutation = useCancelOrderMutation();
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
+      setReturnModalOpen(false);
       setConfirmingCancel(false);
       setCancelReason("");
       setCancelError(null);
@@ -122,6 +133,38 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
                 </div>
               </dl>
 
+              {returns.length > 0 ? (
+                <section aria-label="Yêu cầu đổi trả">
+                  <h4 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+                    Yêu cầu đổi / trả
+                  </h4>
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {returns.map((req) => {
+                      const meta = getReturnStatusMeta(req.status);
+                      return (
+                        <li
+                          key={req.id}
+                          className="flex flex-wrap items-start justify-between gap-2 border border-[#D4C9BC]/80 bg-[#FAF7F2] px-3 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#1F1B1A]">{req.productName}</p>
+                            <p className="mt-0.5 text-[13px] text-[#7A6658]">
+                              {getReturnTypeLabel(req.requestedType)}
+                              {req.requestedSize ? ` → Size ${req.requestedSize}` : ""} ·{" "}
+                              {formatDateTimeVN(req.createdAt)}
+                            </p>
+                            {req.adminNote ? (
+                              <p className="mt-1 text-[13px] text-[#7A6658]">Phản hồi: {req.adminNote}</p>
+                            ) : null}
+                          </div>
+                          <Badge label={meta.label} tone={meta.tone} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+
               <section aria-label="Sản phẩm trong đơn">
                 <h4 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
                   Sản phẩm
@@ -147,6 +190,8 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
                   ))}
                 </ul>
               </section>
+
+              <CareGuideCard items={order.items} />
 
               <section aria-label="Tiến trình đơn hàng">
                 <h4 className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
@@ -184,11 +229,21 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
                 </p>
               ) : null}
 
-              {canCancel(order) && !confirmingCancel ? (
-                <Button type="button" variant="secondary" onClick={() => setConfirmingCancel(true)}>
-                  Hủy đơn
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setReturnModalOpen(true)}
+                  disabled={order.status === "CANCELLED" || order.status === "REJECTED"}
+                >
+                  Yêu cầu đổi size / trả hàng
                 </Button>
-              ) : null}
+                {canCancel(order) && !confirmingCancel ? (
+                  <Button type="button" variant="secondary" onClick={() => setConfirmingCancel(true)}>
+                    Hủy đơn
+                  </Button>
+                ) : null}
+              </div>
 
               {confirmingCancel ? (
                 <div className="flex flex-col gap-3 border border-[#9F2D37]/30 bg-white px-4 py-4">
@@ -242,6 +297,13 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
           </div>
         ) : null}
       </div>
+      {order ? (
+        <ReturnRequestModal
+          open={returnModalOpen}
+          onClose={() => setReturnModalOpen(false)}
+          order={order}
+        />
+      ) : null}
     </EditorialDialog>
   );
 }
