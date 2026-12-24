@@ -101,6 +101,9 @@ export function VoiceStylistDrawer() {
     state,
     messages,
     error,
+    recordingSeconds,
+    audioLevel,
+    cancelRecording,
     startRecording,
     stopAndSendRecording,
     submitText,
@@ -341,12 +344,7 @@ export function VoiceStylistDrawer() {
 
               {state === "processing" ? (
                 <p role="status" className="text-[13px] text-[#7A6658]">
-                  Stylist đang suy nghĩ…
-                </p>
-              ) : null}
-              {state === "recording" ? (
-                <p role="status" className="text-[13px] text-[#7A6658]">
-                  Đang lắng nghe… Hãy nói điều bạn đang tìm.
+                  Đang xử lý giọng nói của bạn…
                 </p>
               ) : null}
               {state === "speaking" ? (
@@ -428,6 +426,88 @@ export function VoiceStylistDrawer() {
           </div>
         ) : null}
 
+        {isRecording ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-5 mb-3 border border-[#9F2D37] bg-[#1F1B1A] px-4 py-3 text-[#FAF7F2] shadow-[0_10px_28px_-16px_rgba(31,27,26,0.55)]"
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#9F2D37] motion-safe:animate-pulse motion-reduce:animate-none"
+              />
+              <p className="text-sm font-semibold">
+                Đang nghe…{" "}
+                <span className="font-mono tabular-nums" aria-label={`${recordingSeconds} giây`}>
+                  {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, "0")}
+                </span>
+              </p>
+              <div
+                className="flex items-end gap-1"
+                role="meter"
+                aria-label="Mức âm lượng"
+                aria-valuemin={0}
+                aria-valuemax={1}
+                aria-valuenow={Number(audioLevel.toFixed(2))}
+              >
+                {[0, 1, 2, 3, 4].map((index) => {
+                  const active = audioLevel * 5 > index;
+                  const height = [8, 12, 16, 20, 24][index];
+                  return (
+                    <span
+                      key={index}
+                      aria-hidden="true"
+                      style={{ height: `${height}px` }}
+                      className={`w-1.5 rounded-full transition-colors duration-100 motion-reduce:transition-none ${
+                        active ? "bg-[#9F2D37]" : "bg-[#D4C9BC]/40"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={cancelRecording}
+                  className="cursor-pointer rounded-full border border-[#D4C9BC] px-3 py-1.5 text-[13px] font-semibold text-[#FAF7F2] transition-colors hover:border-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void stopAndSendRecording()}
+                  className="cursor-pointer rounded-full bg-[#9F2D37] px-3 py-1.5 text-[13px] font-semibold text-[#FAF7F2] transition hover:bg-[#7A6658] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF7F2]"
+                >
+                  Dừng &amp; Gửi
+                </button>
+              </div>
+            </div>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-[#D4C9BC]">
+              Ngừng nói 1.5s để tự gửi, hoặc bấm Dừng &amp; Gửi.
+            </p>
+          </div>
+        ) : null}
+
+        {isBusy ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-5 mb-3 border border-[#D4C9BC] bg-white px-4 py-3 text-[#1F1B1A]"
+          >
+            <p className="flex items-center gap-2 text-sm font-medium">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-[#9F2D37] motion-safe:animate-pulse motion-reduce:animate-none"
+              />
+              Đang xử lý giọng nói của bạn…
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-[#7A6658]">
+              Stylist đang nghe, chuyển lời và soạn câu trả lời. Vui lòng đợi một lát.
+            </p>
+          </div>
+        ) : null}
+
         <form onSubmit={handleTextSubmit} className="border-t border-[#D4C9BC] px-5 py-4">
           <div className="flex items-center gap-2">
             <button
@@ -470,11 +550,11 @@ export function VoiceStylistDrawer() {
           </div>
           <p className="mt-2 text-[12px] leading-relaxed text-[#7A6658]">
             {isRecording
-              ? "Đang thu âm. Bấm lại nút micro để dừng và gửi."
+              ? "Ngừng nói 1.5s để tự gửi, hoặc bấm Dừng & Gửi ở thanh ghi âm phía trên."
               : isSpeaking
                 ? "Bấm micro để ngắt trợ lý đang nói rồi nói tiếp (barge-in)."
                 : isBusy
-                  ? "Đang xử lý…"
+                  ? "Đang xử lý giọng nói của bạn…"
                   : "Không có micro vẫn dùng ô nhập chữ này để trò chuyện trọn vẹn."}
           </p>
         </form>
