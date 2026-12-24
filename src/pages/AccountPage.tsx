@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { Heart, MapPin, Package, Plus, Trash2 } from "lucide-react";
+import { Heart, MapPin, Package, Plus, Shirt, Trash2 } from "lucide-react";
 import { Badge, Button, Chip, EditorialDialog, Field, Input, Skeleton } from "@/components/ui";
 import {
   signOutUser,
@@ -12,6 +12,11 @@ import {
   useUpdateAddressMutation,
   useUpdateProfileMutation,
 } from "@/features/auth";
+import {
+  useAddClosetItemMutation,
+  useClosetOverviewQuery,
+  useDeleteClosetItemMutation,
+} from "@/features/closet";
 import { getOrderStatusMeta, useOrdersQuery } from "@/features/orders";
 import { useWishlist } from "@/features/wishlist";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
@@ -20,14 +25,36 @@ import type { Address, OrderStatus, UpsertAddressRequest } from "@/types/api";
 import { AddressFormDialog } from "@/components/auth/AddressFormDialog";
 import { OrderDetailSheet } from "@/components/auth/OrderDetailSheet";
 
-type AccountTab = "profile" | "addresses" | "orders" | "wishlist";
+type AccountTab = "profile" | "addresses" | "orders" | "wishlist" | "closet";
 
 const TABS: { id: AccountTab; label: string }[] = [
   { id: "profile", label: "Hồ sơ" },
   { id: "addresses", label: "Sổ địa chỉ" },
   { id: "orders", label: "Đơn hàng" },
   { id: "wishlist", label: "Yêu thích" },
+  { id: "closet", label: "Tủ đồ" },
 ];
+
+const CLOSET_CATEGORY_OPTIONS = [
+  "Áo khoác",
+  "Áo len",
+  "Áo sơ mi",
+  "Áo thun",
+  "Đầm",
+  "Chân váy",
+  "Quần",
+  "Túi xách",
+  "Giày",
+  "Phụ kiện",
+] as const;
+
+const HTTPS_URL_PATTERN = /^https:\/\/\S+$/i;
+
+function formatClosetDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return formatDateTimeVN(value);
+}
 
 const ORDER_FILTERS: { label: string; value: OrderStatus | undefined }[] = [
   { label: "Tất cả", value: undefined },
@@ -80,6 +107,17 @@ export default function AccountPage() {
 
   const wishlist = useWishlist();
 
+  const closetQuery = useClosetOverviewQuery(Boolean(profile));
+  const addClosetItemMutation = useAddClosetItemMutation();
+  const deleteClosetItemMutation = useDeleteClosetItemMutation();
+  const [closetName, setClosetName] = useState("");
+  const [closetCategory, setClosetCategory] = useState("");
+  const [closetColor, setClosetColor] = useState("");
+  const [closetNotes, setClosetNotes] = useState("");
+  const [closetImageUrl, setClosetImageUrl] = useState("");
+  const [closetError, setClosetError] = useState<string | null>(null);
+  const [closetSaved, setClosetSaved] = useState(false);
+
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
     setPhone(profile?.phone ?? "");
@@ -88,6 +126,8 @@ export default function AccountPage() {
   }, [profile]);
 
   const orders = useMemo(() => ordersQuery.data?.items ?? [], [ordersQuery.data]);
+  const purchasedItems = useMemo(() => closetQuery.data?.purchasedItems ?? [], [closetQuery.data]);
+  const customItems = useMemo(() => closetQuery.data?.customItems ?? [], [closetQuery.data]);
   const addresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
 
   function selectTab(tab: AccountTab, focus = false) {
@@ -153,6 +193,65 @@ export default function AccountPage() {
       setAddressToDelete(null);
     } catch (caught) {
       setDeleteError(friendlyError(caught, "Không xóa được địa chỉ. Vui lòng thử lại."));
+    }
+  }
+
+  async function handleAddClosetItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setClosetError(null);
+    setClosetSaved(false);
+    const name = closetName.trim();
+    const category = closetCategory.trim();
+    const imageUrl = closetImageUrl.trim();
+    if (!name) {
+      setClosetError("Vui lòng nhập tên món đồ.");
+      return;
+    }
+    if (name.length > 160) {
+      setClosetError("Tên món đồ tối đa 160 ký tự.");
+      return;
+    }
+    if (!category) {
+      setClosetError("Vui lòng chọn danh mục.");
+      return;
+    }
+    if (closetColor.trim().length > 60) {
+      setClosetError("Tên màu tối đa 60 ký tự.");
+      return;
+    }
+    if (closetNotes.trim().length > 300) {
+      setClosetError("Ghi chú tối đa 300 ký tự.");
+      return;
+    }
+    if (imageUrl && (!HTTPS_URL_PATTERN.test(imageUrl) || imageUrl.length > 500)) {
+      setClosetError("URL ảnh phải bắt đầu bằng https:// và tối đa 500 ký tự.");
+      return;
+    }
+    try {
+      await addClosetItemMutation.mutateAsync({
+        name,
+        category,
+        colorName: closetColor.trim() || null,
+        notes: closetNotes.trim() || null,
+        imageUrl: imageUrl || null,
+      });
+      setClosetName("");
+      setClosetCategory("");
+      setClosetColor("");
+      setClosetNotes("");
+      setClosetImageUrl("");
+      setClosetSaved(true);
+    } catch (caught) {
+      setClosetError(friendlyError(caught, "Không thêm được món đồ. Vui lòng thử lại."));
+    }
+  }
+
+  async function handleDeleteClosetItem(id: number) {
+    setClosetError(null);
+    try {
+      await deleteClosetItemMutation.mutateAsync(id);
+    } catch (caught) {
+      setClosetError(friendlyError(caught, "Không xóa được món đồ. Vui lòng thử lại."));
     }
   }
 
@@ -609,6 +708,217 @@ export default function AccountPage() {
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === "closet" ? (
+        <div role="tabpanel" id="account-panel-closet" aria-labelledby="account-tab-closet" className="py-8">
+          <h2 className="font-display text-2xl text-[#1F1B1A] italic">Tủ đồ của bạn</h2>
+          <p className="mt-1 text-sm text-[#7A6658]">
+            Những món đã mua cùng các món bạn tự thêm sẽ được dùng để gợi ý phối đồ trên trang sản phẩm.
+          </p>
+
+          {closetQuery.isLoading ? (
+            <div aria-busy="true" className="mt-6 grid gap-4 sm:grid-cols-2">
+              <Skeleton busy className="h-28 w-full" />
+              <Skeleton busy className="h-28 w-full" />
+              <Skeleton busy className="h-28 w-full" />
+              <Skeleton busy className="h-28 w-full" />
+            </div>
+          ) : closetQuery.isError ? (
+            <div role="alert" className="mt-6 flex flex-col items-start gap-3">
+              <p className="text-sm text-[#9F2D37]">Không lấy được tủ đồ. Vui lòng thử lại.</p>
+              <Button type="button" variant="secondary" onClick={() => void closetQuery.refetch()}>
+                Thử lại
+              </Button>
+            </div>
+          ) : (
+            <>
+              <section className="mt-8" aria-labelledby="closet-purchased-title">
+                <h3 id="closet-purchased-title" className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+                  Món đã mua (Đơn hoàn tất)
+                </h3>
+                {purchasedItems.length === 0 ? (
+                  <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#D4C9BC] px-6 py-10 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3EDE4]">
+                      <Package className="h-5 w-5 text-[#7A6658]" aria-hidden="true" />
+                    </span>
+                    <p className="font-display text-xl text-[#1F1B1A]">Chưa có món nào từ đơn hoàn tất</p>
+                    <p className="max-w-xs text-sm text-[#7A6658]">
+                      Khi đơn hàng của bạn hoàn tất, các món đã mua sẽ tự động xuất hiện trong tủ đồ.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {purchasedItems.map((item) => (
+                      <li key={`${item.productId}-${item.orderCode}`} className="flex gap-4 border border-[#D4C9BC]/80 bg-white p-4">
+                        <Link
+                          to={`/products/${item.productSlug}`}
+                          className="block h-24 w-20 shrink-0 overflow-hidden rounded-sm bg-[#F3EDE4]"
+                        >
+                          {item.imageUrl ? (
+                            <img
+                              src={item.imageUrl}
+                              alt={item.productName}
+                              loading="lazy"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
+                        </Link>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge label="Đã mua" tone="mint" />
+                            {item.size ? (
+                              <span className="text-[12px] text-[#7A6658]">Size {item.size}</span>
+                            ) : null}
+                          </div>
+                          <Link
+                            to={`/products/${item.productSlug}`}
+                            className="mt-1 line-clamp-2 text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                          >
+                            {item.productName}
+                          </Link>
+                          <p className="mt-1 text-[12px] text-[#7A6658]">
+                            {[item.color, formatClosetDate(item.purchasedAt)].filter(Boolean).join(" · ")}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="mt-10" aria-labelledby="closet-custom-title">
+                <h3 id="closet-custom-title" className="text-[11px] font-semibold tracking-[0.18em] text-[#7A6658] uppercase">
+                  Tủ đồ tự thêm
+                </h3>
+
+                <form onSubmit={(event) => void handleAddClosetItem(event)} noValidate className="mt-4 border border-[#D4C9BC]/80 bg-[#FAF7F2] p-5">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Tên món đồ" required>
+                      <Input
+                        type="text"
+                        value={closetName}
+                        onChange={(event) => setClosetName(event.target.value)}
+                        maxLength={160}
+                        disabled={addClosetItemMutation.isPending}
+                        placeholder="VD: Áo cardigan len màu kem"
+                      />
+                    </Field>
+                    <Field label="Danh mục" required>
+                      <select
+                        value={closetCategory}
+                        onChange={(event) => setClosetCategory(event.target.value)}
+                        disabled={addClosetItemMutation.isPending}
+                        className="w-full rounded-sm border border-[#D4C9BC] bg-white px-3 py-2 text-sm text-[#1F1B1A] focus:border-[#1F1B1A] focus:outline-none"
+                      >
+                        <option value="">Chọn danh mục</option>
+                        {CLOSET_CATEGORY_OPTIONS.map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Màu sắc">
+                      <Input
+                        type="text"
+                        value={closetColor}
+                        onChange={(event) => setClosetColor(event.target.value)}
+                        maxLength={60}
+                        disabled={addClosetItemMutation.isPending}
+                        placeholder="VD: Kem, Đen, Hồng pastel"
+                      />
+                    </Field>
+                    <Field label="URL ảnh (https://)">
+                      <Input
+                        type="url"
+                        value={closetImageUrl}
+                        onChange={(event) => setClosetImageUrl(event.target.value)}
+                        maxLength={500}
+                        disabled={addClosetItemMutation.isPending}
+                        placeholder="https://..."
+                      />
+                    </Field>
+                    <div className="sm:col-span-2">
+                      <Field label="Ghi chú">
+                        <Input
+                          type="text"
+                          value={closetNotes}
+                          onChange={(event) => setClosetNotes(event.target.value)}
+                          maxLength={300}
+                          disabled={addClosetItemMutation.isPending}
+                          placeholder="Chất liệu, phong cách, dịp mặc…"
+                        />
+                      </Field>
+                    </div>
+                  </div>
+
+                  {closetError ? (
+                    <p role="alert" className="mt-4 text-sm text-[#9F2D37]">
+                      {closetError}
+                    </p>
+                  ) : null}
+                  {closetSaved ? (
+                    <p role="status" className="mt-4 text-sm text-[#2D6A4F]">
+                      Đã thêm món đồ vào tủ của bạn.
+                    </p>
+                  ) : null}
+
+                  <Button type="submit" variant="primary" loading={addClosetItemMutation.isPending} className="mt-5">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Thêm vào tủ đồ
+                  </Button>
+                </form>
+
+                {customItems.length === 0 ? (
+                  <div className="mt-4 flex flex-col items-center gap-2 border border-dashed border-[#D4C9BC] px-6 py-10 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F3EDE4]">
+                      <Shirt className="h-5 w-5 text-[#7A6658]" aria-hidden="true" />
+                    </span>
+                    <p className="font-display text-xl text-[#1F1B1A]">Tủ đồ tự thêm đang trống</p>
+                    <p className="max-w-xs text-sm text-[#7A6658]">
+                      Thêm những món bạn đang có để nhận gợi ý phối đồ trên trang sản phẩm.
+                    </p>
+                  </div>
+                ) : (
+                  <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+                    {customItems.map((item) => (
+                      <li key={item.id} className="flex gap-4 border border-[#D4C9BC]/80 bg-white p-4">
+                        {item.imageUrl ? (
+                          <div className="h-24 w-20 shrink-0 overflow-hidden rounded-sm bg-[#F3EDE4]">
+                            <img src={item.imageUrl} alt={item.name} loading="lazy" className="h-full w-full object-cover" />
+                          </div>
+                        ) : null}
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge label="Tủ cá nhân" tone="blush" />
+                            <span className="text-[12px] text-[#7A6658]">{item.category}</span>
+                          </div>
+                          <p className="mt-1 text-sm font-medium text-[#1F1B1A]">{item.name}</p>
+                          {item.colorName ? (
+                            <p className="mt-1 text-[12px] text-[#7A6658]">{item.colorName}</p>
+                          ) : null}
+                          {item.notes ? (
+                            <p className="mt-1 text-[13px] leading-relaxed text-[#7A6658]">{item.notes}</p>
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteClosetItem(item.id)}
+                            disabled={deleteClosetItemMutation.isPending}
+                            className="mt-auto inline-flex cursor-pointer items-center gap-1 self-start pt-2 text-[13px] font-medium text-[#9F2D37] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9F2D37] disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Xóa
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
           )}
         </div>
       ) : null}

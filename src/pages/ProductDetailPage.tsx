@@ -6,6 +6,7 @@ import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColum
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
 import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
+import { ClosetMatchCard } from "@/components/product/ClosetMatchCard";
 import { SizeTwinCard } from "@/components/product/SizeTwinCard";
 import {
   subscribeRestockAlert,
@@ -382,6 +383,8 @@ export default function ProductDetailPage() {
       <PdpCompleteLook product={product} />
 
       <SizeTwinCard slug={product.slug} />
+
+      <ClosetMatchCard productSlug={product.slug} />
 
       <ProductReviewsSection slug={product.slug} />
 

@@ -14,6 +14,7 @@ import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const LookbookPage = lazy(() => import("@/pages/LookbookPage"));
+const SharedLookbookPage = lazy(() => import("@/pages/SharedLookbookPage"));
 const CatalogPage = lazy(() => import("@/pages/CatalogPage"));
 const ProductDetailPage = lazy(() => import("@/pages/ProductDetailPage"));
 const CheckoutPage = lazy(() => import("@/pages/CheckoutPage"));
@@ -54,6 +55,14 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <LookbookPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/my-select/:shareSlug"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <SharedLookbookPage />
               </Suspense>
             }
           />
