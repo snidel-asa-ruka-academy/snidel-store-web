@@ -5,6 +5,7 @@ import { Button, Input } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
+import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
 import {
   subscribeRestockAlert,
   trackRecentViewedSlug,
@@ -346,6 +347,8 @@ export default function ProductDetailPage() {
       </div>
 
       <PdpCompleteLook product={product} />
+
+      <ProductReviewsSection slug={product.slug} />
 
       {/* Mobile sticky bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#D4C9BC] bg-[#FAF7F2]/95 px-4 py-3 backdrop-blur-sm lg:hidden">
