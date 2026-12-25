@@ -1,12 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { Check, Copy, Eye, Plus } from "lucide-react";
+import { Check, Copy, Eye, Plus, ShoppingBag } from "lucide-react";
 import { Badge, Button, StateView } from "@/components/ui";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { CreateLookbookModal } from "@/components/lookbook/CreateLookbookModal";
 import { EDITIONS } from "@/data/capsule";
 import { useAuthModalStore, useAuthStore } from "@/features/auth";
-import { resolveProductImage } from "@/features/catalog";
+import { catalogApi, resolveProductImage } from "@/features/catalog";
+import { useCart, useCartDrawerStore } from "@/features/cart";
 import { useSharedLookbookQuery } from "@/features/lookbook";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
@@ -45,10 +46,86 @@ export default function SharedLookbookPage() {
   const query = useSharedLookbookQuery(shareSlug);
   const profile = useAuthStore((s) => s.profile);
   const openAuth = useAuthModalStore((s) => s.open);
+  const { addItem } = useCart();
+  const openCartDrawer = useCartDrawerStore((s) => s.open);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [addingAll, setAddingAll] = useState(false);
   const createTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const lookbookTitle = query.data?.title;
+  useEffect(() => {
+    if (!lookbookTitle) return;
+    const previousTitle = document.title;
+    document.title = `${lookbookTitle} — SNIDEL × ASA & RUKA`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [lookbookTitle]);
+
+  async function handleAddAllToCart() {
+    const current = query.data;
+    if (!current || current.items.length === 0 || addingAll) return;
+    setAddingAll(true);
+    const addedCount = { value: 0 };
+    const failures: string[] = [];
+    try {
+      for (const item of current.items) {
+        try {
+          const detail = await catalogApi.getProductBySlug(item.slug);
+          const variant = detail.variants.find(
+            (candidate) => candidate.status === "ACTIVE" && candidate.stock > 0,
+          );
+          if (!variant) {
+            failures.push(`${item.name} đã hết hàng`);
+            continue;
+          }
+          await addItem({
+            variantId: variant.id,
+            productId: detail.id,
+            productName: detail.name,
+            productSlug: detail.slug,
+            sku: variant.sku,
+            colorName: variant.colorName,
+            colorHex: variant.colorHex ?? null,
+            size: variant.size,
+            imageUrl: item.primaryImageUrl ?? null,
+            unitPrice: variant.price,
+            quantity: 1,
+            availableStock: variant.stock,
+          });
+          addedCount.value += 1;
+        } catch {
+          failures.push(`${item.name} không lấy được thông tin`);
+        }
+      }
+      const total = current.items.length;
+      if (addedCount.value > 0) {
+        openCartDrawer();
+        if (failures.length === 0) {
+          showToast({
+            kind: "success",
+            title: `Đã thêm cả bộ (${addedCount.value} sản phẩm) vào giỏ hàng`,
+          });
+        } else {
+          showToast({
+            kind: "info",
+            title: `Đã thêm ${addedCount.value}/${total} sản phẩm vào giỏ hàng`,
+            description: `Chưa thêm được: ${failures.join("; ")}.`,
+          });
+        }
+      } else {
+        showToast({
+          kind: "error",
+          title: "Không thể thêm sản phẩm nào vào giỏ hàng",
+          description: failures.length > 0 ? failures.join("; ") : undefined,
+        });
+      }
+    } finally {
+      setAddingAll(false);
+    }
+  }
 
   const resolvedSlug = query.data?.shareSlug ?? shareSlug ?? "";
   const shareUrl = resolvedSlug
@@ -284,10 +361,21 @@ export default function SharedLookbookPage() {
               {formatVnd(lookbook.totalPrice)}
             </p>
           </div>
-          <Button type="button" variant="secondary" onClick={handleCreateClick}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tạo My Select của bạn
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              disabled={addingAll || lookbook.items.length === 0}
+              onClick={() => void handleAddAllToCart()}
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              {addingAll ? "Đang thêm…" : "Thêm cả bộ vào giỏ"}
+            </Button>
+            <Button type="button" variant="secondary" onClick={handleCreateClick}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tạo My Select của bạn
+            </Button>
+          </div>
         </div>
       </section>
 

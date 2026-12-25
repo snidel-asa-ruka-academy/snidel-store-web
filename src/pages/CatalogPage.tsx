@@ -40,7 +40,8 @@ export default function CatalogPage() {
     setParams(normalized, { replace: true });
   }, [params, rawSort, setParams, sortValue]);
   const sort: Sort = SORTS.includes(sortValue as Sort) ? sortValue as Sort : "createdAt,desc";
-  const query = useProductsQuery({ q: params.get("q") || undefined, categorySlug: params.get("categorySlug") || undefined, editionCode: filters.editionCode, editLabel: filters.editLabel, minPrice: filters.minPrice, maxPrice: filters.maxPrice, sort, page, size: 24 });
+  const variantSize = params.get("variantSize") || undefined;
+  const query = useProductsQuery({ q: params.get("q") || undefined, categorySlug: params.get("categorySlug") || undefined, editionCode: filters.editionCode, editLabel: filters.editLabel, minPrice: filters.minPrice, maxPrice: filters.maxPrice, variantSize, sort, page, size: 24 });
   const categories = useCategoriesQuery();
   const products = useMemo(() => (query.data?.items ?? []).filter((p) => !filters.inStockOnly || p.inStock), [query.data?.items, filters.inStockOnly]);
   const total = query.data?.meta.totalElements ?? 0;
@@ -53,6 +54,7 @@ export default function CatalogPage() {
     filters.minPrice !== undefined && { key: "minPrice", label: `Từ ${filters.minPrice.toLocaleString("vi-VN")}₫` },
     filters.maxPrice !== undefined && { key: "maxPrice", label: `Đến ${filters.maxPrice.toLocaleString("vi-VN")}₫` },
     filters.inStockOnly && { key: "inStockOnly", label: "Còn hàng" },
+    variantSize && { key: "variantSize", label: `Size: ${variantSize}` },
     params.get("q") && { key: "q", label: `“${params.get("q")!}”` },
     params.get("categorySlug") && { key: "categorySlug", label: categoryItems.find((c) => c.slug === params.get("categorySlug"))?.name ?? params.get("categorySlug")! },
   ].filter(Boolean) as { key: string; label: string }[];

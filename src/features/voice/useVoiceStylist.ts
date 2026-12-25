@@ -113,7 +113,7 @@ function normalizeShopSort(raw: string | null | undefined): string | undefined {
 
 /**
  * Maps FILTER_CATALOG fields onto the real /shop query param names
- * (editionCode, categorySlug, maxPrice, size, sort, q), dropping values
+ * (editionCode, categorySlug, maxPrice, variantSize, sort, q), dropping values
  * the catalog page does not understand.
  */
 export function buildShopFilterUrl(action: VoiceFilterCatalogAction): string {
@@ -132,7 +132,7 @@ export function buildShopFilterUrl(action: VoiceFilterCatalogAction): string {
     params.set("maxPrice", String(action.maxPrice));
   }
   const size = action.size?.trim();
-  if (size) params.set("size", size);
+  if (size) params.set("variantSize", size);
   const sort = normalizeShopSort(action.sort);
   if (sort) params.set("sort", sort);
   const searchQuery = action.searchQuery?.trim();

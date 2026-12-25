@@ -42,6 +42,11 @@ export const ProductCard = memo(function ProductCard({
   const displaySrc = viewMode === "product" ? secondarySrc : primarySrc;
 
   const editionTag = formatEditDisplay(product.editionCode, product.editLabel);
+  const isSoldOut = !product.inStock || product.totalStock === 0;
+  const lowStock =
+    !isSoldOut && typeof product.totalStock === "number" && product.totalStock > 0 && product.totalStock <= 5
+      ? product.totalStock
+      : null;
 
   return (
     <article
@@ -81,7 +86,7 @@ export const ProductCard = memo(function ProductCard({
           </div>
         ) : null}
 
-        {!product.inStock ? (
+        {isSoldOut ? (
           <div className="absolute top-2.5 right-2.5">
             <Badge label="Hết hàng" tone="cream" />
           </div>
@@ -118,6 +123,11 @@ export const ProductCard = memo(function ProductCard({
         <span className="text-sm font-semibold text-[#1F1B1A] tabular-nums">
           {formatVnd(product.basePrice)}
         </span>
+        {lowStock !== null ? (
+          <span className="text-[11px] tracking-[0.08em] text-[#9E5A69] italic">
+            Chỉ còn {lowStock} chiếc
+          </span>
+        ) : null}
       </Link>
     </article>
   );

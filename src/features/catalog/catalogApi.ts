@@ -14,6 +14,7 @@ export interface ProductQueryParams {
   editLabel?: EditLabel;
   minPrice?: number;
   maxPrice?: number;
+  variantSize?: string;
   page?: number;
   size?: number;
   sort?: "createdAt,desc" | "basePrice,asc" | "basePrice,desc";
@@ -41,6 +42,9 @@ export function buildProductsQueryString(params?: ProductQueryParams): string {
   }
   if (params.maxPrice !== undefined && params.maxPrice >= 0) {
     searchParams.set("maxPrice", String(params.maxPrice));
+  }
+  if (params.variantSize && params.variantSize.trim().length > 0) {
+    searchParams.set("variantSize", params.variantSize.trim());
   }
   if (params.page !== undefined) {
     searchParams.set("page", String(params.page));
