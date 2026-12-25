@@ -3,6 +3,7 @@ import { EDITIONS } from "@/data/capsule";
 import { useEditionStore } from "@/features/catalog";
 import { useProductsQuery } from "@/features/catalog";
 import { DropSheet } from "@/components/home/DropSheet";
+import { DropCountdownBanner } from "@/components/home/DropCountdownBanner";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { StateView } from "@/components/ui/StateView";
@@ -15,6 +16,7 @@ export default function HomePage() {
   const hero = looks[0];
 
   return <div className="bg-[#FAF7F2] text-[#1F1B1A]">
+    <DropCountdownBanner editionLabel={edition.shortLabel} />
     <section className="mx-auto max-w-7xl px-6 pb-12 pt-14 md:px-10 md:pb-16 md:pt-20 lg:px-14">
       <p className="text-[10px] tracking-[.22em] text-[#7A6658]">SNIDEL × BABYMONSTER · {edition.shortLabel}</p>
       <div className="mt-5 overflow-hidden"><h1 className="font-display text-[clamp(3.5rem,9vw,8rem)] italic leading-[.9]">{edition.name}</h1></div>

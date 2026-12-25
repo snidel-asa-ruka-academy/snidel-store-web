@@ -21,6 +21,8 @@ const CheckoutPage = lazy(() => import("@/pages/CheckoutPage"));
 const OrderSuccessPage = lazy(() => import("@/pages/OrderSuccessPage"));
 const AccountPage = lazy(() => import("@/pages/AccountPage"));
 const GuestOrderLookupPage = lazy(() => import("@/pages/GuestOrderLookupPage"));
+const PassportPage = lazy(() => import("@/pages/PassportPage"));
+const TryOnStudioPage = lazy(() => import("@/pages/TryOnStudioPage"));
 
 function RouteFallback() {
   return (
@@ -111,6 +113,22 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <GuestOrderLookupPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/passport/:slug"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <PassportPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/try-on"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <TryOnStudioPage />
               </Suspense>
             }
           />

@@ -11,6 +11,7 @@ import { SizeTwinCard } from "@/components/product/SizeTwinCard";
 import {
   subscribeRestockAlert,
   trackRecentViewedSlug,
+  useDemandSignalsQuery,
   useProductDetailQuery,
   resolveProductGallery,
 } from "@/features/catalog";
@@ -194,6 +195,7 @@ export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const productQuery = useProductDetailQuery(slug);
+  const demandQuery = useDemandSignalsQuery(slug);
   const cart = useCart();
   const wishlist = useWishlist();
   const openCartDrawer = useCartDrawerStore((s) => s.open);
@@ -328,6 +330,13 @@ export default function ProductDetailPage() {
 
   const displayPrice = selectedVariant?.price ?? product.basePrice;
   const wishlisted = wishlist.isWishlisted(product.id);
+  const demand = demandQuery.data;
+  const demandParts = [
+    demand && demand.waitingRestockCount > 0
+      ? `${demand.waitingRestockCount} người đang chờ hàng về`
+      : null,
+    demand && demand.wishlistCount > 0 ? `${demand.wishlistCount} lượt yêu thích` : null,
+  ].filter(Boolean);
   const primaryImage =
     gallery.find((g) => g.isPrimary)?.src ?? gallery[0]?.src ?? null;
 
@@ -340,6 +349,15 @@ export default function ProductDetailPage() {
 
         <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
           <div className="flex justify-end">
+            {demandParts.length > 0 ? (
+              <p
+                className="mr-auto inline-flex items-center gap-2 self-center text-[11px] tracking-[0.12em] text-[#7A6658]"
+                aria-live="polite"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C7929B]" aria-hidden="true" />
+                {demandParts.join(" · ")}
+              </p>
+            ) : null}
             <button
               type="button"
               aria-pressed={wishlisted}

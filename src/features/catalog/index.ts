@@ -3,6 +3,13 @@ export {
   catalogApi,
   type ProductQueryParams,
 } from "./catalogApi";
+
+export {
+  DEMAND_SIGNALS_QUERY_KEY,
+  fetchDemandSignals,
+  useDemandSignalsQuery,
+  type DemandSignals,
+} from "./demandApi";
 export { useEditionStore, type EditionCode } from "./editionStore";
 export {
   getRecentViewedSlugs,
