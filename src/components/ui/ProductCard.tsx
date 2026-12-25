@@ -80,7 +80,7 @@ export const ProductCard = memo(function ProductCard({
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
-            className={`editorial-img h-full w-full transition-transform duration-300 ${activeFit} ${loaded ? "is-loaded" : ""} ${showHover ? "opacity-0" : ""} ${activeIsModel ? "" : "group-hover:scale-[1.02]"}`}
+            className={`editorial-img h-full w-full transition-transform duration-300 ${activeFit} ${loaded && !showHover ? "is-loaded" : ""} ${activeIsModel ? "" : "group-hover:scale-[1.02]"}`}
           />
           {showHover ? (
             <img
@@ -89,7 +89,7 @@ export const ProductCard = memo(function ProductCard({
               aria-hidden="true"
               loading="lazy"
               decoding="async"
-              className={`editorial-img is-loaded absolute inset-0 h-full w-full ${hoverFit} transition-opacity duration-200`}
+              className={`editorial-img is-loaded absolute inset-0 h-full w-full bg-[#F3EDE4] ${hoverFit} transition-opacity duration-200`}
             />
           ) : null}
         </Link>
