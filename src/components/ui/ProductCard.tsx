@@ -40,6 +40,7 @@ export const ProductCard = memo(function ProductCard({
   );
   const showSecondary = hovered && secondarySrc !== primarySrc;
   const displaySrc = viewMode === "product" ? secondarySrc : primarySrc;
+  const studioCatalog = viewMode === "product" && secondarySrc === primarySrc;
 
   const editionTag = formatEditDisplay(product.editionCode, product.editLabel);
   const isSoldOut = !product.inStock || product.totalStock === 0;
@@ -66,8 +67,14 @@ export const ProductCard = memo(function ProductCard({
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
-            className={`editorial-img h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] ${loaded ? "is-loaded" : ""} ${showSecondary ? "opacity-0" : ""}`}
+            className={`editorial-img h-full w-full transition-transform duration-300 ${studioCatalog ? "object-contain p-3" : "object-cover group-hover:scale-[1.02]"} ${loaded ? "is-loaded" : ""} ${showSecondary ? "opacity-0" : ""}`}
           />
+          {studioCatalog ? (
+            <>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-3 border border-[#1F1B1A]/10" />
+              <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 text-[9px] tracking-[0.18em] text-[#7A6658]/70 uppercase transition-opacity duration-300">Studio</span>
+            </>
+          ) : null}
           {showSecondary ? (
             <img
               src={secondarySrc}
