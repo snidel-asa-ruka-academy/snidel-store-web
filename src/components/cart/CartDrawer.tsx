@@ -10,6 +10,7 @@ import {
   useCartDrawerStore,
   type UnifiedCartItem,
 } from "@/features/cart";
+import { usePromotionEvaluateQuery, type PromotionEvaluateItem } from "@/features/promotions";
 import { VoucherTeaser } from "@/features/voucher";
 import { formatVnd } from "@/lib/format";
 
@@ -195,6 +196,29 @@ export function CartDrawer() {
   const progress = Math.min(100, (cart.subtotal / FREE_SHIPPING_THRESHOLD) * 100);
   const remaining = Math.max(0, FREE_SHIPPING_THRESHOLD - cart.subtotal);
 
+  const promotionItems = useMemo<PromotionEvaluateItem[]>(
+    () => cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+    [cart.items],
+  );
+  const promotionQuery = usePromotionEvaluateQuery(promotionItems, cart.items.length > 0);
+  const promotion = promotionQuery.isSuccess ? promotionQuery.data : undefined;
+  const gwpGifts = promotion?.gwpGifts ?? [];
+  const upcomingGwp = promotion?.upcomingGwp ?? null;
+  const totalBundleDiscount = promotion?.totalBundleDiscount ?? 0;
+  const postBundleTotal = Math.max(0, cart.subtotal - totalBundleDiscount);
+  const upcomingGwpProgress =
+    upcomingGwp && upcomingGwp.minOrderAmount > 0
+      ? Math.min(
+          100,
+          Math.max(
+            0,
+            ((upcomingGwp.minOrderAmount - upcomingGwp.remainingAmount) /
+              upcomingGwp.minOrderAmount) *
+              100,
+          ),
+        )
+      : 0;
+
   const handleCheckout = () => {
     close();
     navigate("/checkout");
@@ -301,6 +325,48 @@ export function CartDrawer() {
                   <span className="font-medium text-[#1F1B1A]">Bạn được miễn phí vận chuyển</span>
                 )}
               </p>
+
+              {gwpGifts.length > 0 ? (
+                <ul aria-label="Quà tặng đã mở khóa" className="mt-3 space-y-1">
+                  {gwpGifts.map((gift) => (
+                    <li
+                      key={`${gift.ruleCode}-${gift.variantId}`}
+                      className="flex items-start justify-between gap-2 text-xs text-[#7A6658]"
+                    >
+                      <span>
+                        <span className="font-medium text-[#1F1B1A]">Quà tặng:</span>{" "}
+                        {gift.ruleName} · {gift.productName}
+                      </span>
+                      <span className="shrink-0 font-semibold text-[#1F1B1A] tabular-nums">
+                        ×{gift.quantity}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : upcomingGwp ? (
+                <div className="mt-3">
+                  <div
+                    className="h-1 w-full overflow-hidden rounded-full bg-[#D4C9BC]"
+                    role="progressbar"
+                    aria-valuenow={Math.round(upcomingGwpProgress)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label={`Còn ${formatVnd(upcomingGwp.remainingAmount)} để nhận quà tặng ${upcomingGwp.ruleName}`}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[#EBC8CF] transition-[width] duration-500 ease-out"
+                      style={{ width: `${upcomingGwpProgress}%` }}
+                    />
+                  </div>
+                  <p className="mt-2 text-xs text-[#7A6658]" role="status">
+                    Còn{" "}
+                    <span className="font-semibold text-[#1F1B1A] tabular-nums">
+                      {formatVnd(upcomingGwp.remainingAmount)}
+                    </span>{" "}
+                    để nhận quà tặng {upcomingGwp.ruleName}
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -314,6 +380,27 @@ export function CartDrawer() {
 
             <footer className="border-t border-[#D4C9BC] px-5 pt-4 pb-5">
               <VoucherTeaser subtotal={cart.subtotal} className="mb-4" />
+              {totalBundleDiscount > 0 ? (
+                <div className="mb-4 space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-sm text-[#1F1B1A]">Ưu đãi combo</p>
+                    <p className="text-sm font-semibold text-[#1F1B1A] tabular-nums">
+                      -{formatVnd(totalBundleDiscount)}
+                    </p>
+                  </div>
+                  {(promotion?.appliedBundles ?? []).length > 0 ? (
+                    <p className="text-xs text-[#7A6658]">
+                      {(promotion?.appliedBundles ?? []).map((bundle) => bundle.name).join(", ")}
+                    </p>
+                  ) : null}
+                  <div className="flex items-baseline justify-between gap-2 pt-1">
+                    <p className="text-xs text-[#7A6658]">Tạm tính sau ưu đãi combo</p>
+                    <p className="text-xs font-medium text-[#1F1B1A] tabular-nums">
+                      {formatVnd(postBundleTotal)}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
               <div className="flex items-baseline justify-between">
                 <p className="text-sm text-[#1F1B1A]">Tạm tính</p>
                 <p className="text-lg font-semibold text-[#1F1B1A] tabular-nums">
@@ -321,7 +408,9 @@ export function CartDrawer() {
                 </p>
               </div>
               <p className="mt-1 text-xs text-[#7A6658]">
-                Phí vận chuyển tính ở bước thanh toán
+                {totalBundleDiscount > 0
+                  ? "Ưu đãi combo được xác nhận ở bước thanh toán · Phí vận chuyển tính ở bước thanh toán"
+                  : "Phí vận chuyển tính ở bước thanh toán"}
               </p>
               <Button variant="primary" fullWidth onClick={handleCheckout} className="mt-4">
                 Thanh toán

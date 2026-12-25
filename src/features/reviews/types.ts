@@ -13,6 +13,22 @@ export interface ProductReview {
   createdAt: string;
 }
 
+export type ProductReviewAiSummary =
+  | {
+      available: true;
+      reviewCount: number;
+      prosSummary: string;
+      cautionSummary: string;
+      fitVerdict: string;
+      modelName: string;
+      generatedAt: string;
+    }
+  | {
+      available: false;
+      publishedCount: number;
+      minRequired: number;
+    };
+
 export interface ProductReviewsSummary {
   averageRating: number;
   totalCount: number;

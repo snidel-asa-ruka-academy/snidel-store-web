@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Star } from "lucide-react";
+import { Sparkles, Star } from "lucide-react";
 import { Button, Field, Input } from "@/components/ui";
 import { useAuthModalStore, useAuthStore } from "@/features/auth";
 import {
   useCreateReviewMutation,
+  useProductReviewSummaryQuery,
   useProductReviewsQuery,
   useReviewEligibilityQuery,
   type CreateReviewPayload,
   type FitFeedback,
   type ProductReview,
+  type ProductReviewAiSummary,
 } from "@/features/reviews";
 import { formatDateVN } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
@@ -277,6 +279,47 @@ function ReviewForm({ slug, purchasedSize }: { slug: string; purchasedSize: stri
   );
 }
 
+function AiSummaryCard({ summary }: { summary: ProductReviewAiSummary }) {
+  if (!summary.available) return null;
+  return (
+    <div className="mt-6 rounded-sm border border-[#D4C9BC] bg-white/70 p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles className="h-4 w-4 text-[#C7929B]" aria-hidden="true" />
+        <h3 className="font-display text-xl text-[#1F1B1A] italic">Tổng hợp nhanh từ đánh giá</h3>
+      </div>
+      <p className="mt-1 text-[12px] text-[#7A6658]">
+        Dựa trên {summary.reviewCount} đánh giá đã công bố
+      </p>
+      <dl className="mt-4 space-y-3 text-[14px] leading-relaxed">
+        {summary.prosSummary ? (
+          <div>
+            <dt className="text-[11px] font-semibold tracking-[0.14em] text-[#5B7A67] uppercase">
+              Điểm được khen
+            </dt>
+            <dd className="mt-0.5 text-[#1F1B1A]">{summary.prosSummary}</dd>
+          </div>
+        ) : null}
+        {summary.cautionSummary ? (
+          <div>
+            <dt className="text-[11px] font-semibold tracking-[0.14em] text-[#8A5560] uppercase">
+              Lưu ý
+            </dt>
+            <dd className="mt-0.5 text-[#1F1B1A]">{summary.cautionSummary}</dd>
+          </div>
+        ) : null}
+        {summary.fitVerdict ? (
+          <div>
+            <dt className="text-[11px] font-semibold tracking-[0.14em] text-[#7A6658] uppercase">
+              Gợi ý form dáng
+            </dt>
+            <dd className="mt-0.5 text-[#1F1B1A]">{summary.fitVerdict}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
+  );
+}
+
 function SubmissionNotice({ text }: { text: string }) {
   return (
     <div className="mt-6 rounded-sm border border-[#D4C9BC] bg-white/60 px-5 py-4">
@@ -291,6 +334,7 @@ export function ProductReviewsSection({ slug }: { slug: string }) {
   const isLoggedIn = Boolean(firebaseUser);
 
   const summaryQuery = useProductReviewsQuery(slug);
+  const aiSummaryQuery = useProductReviewSummaryQuery(slug);
   const eligibilityQuery = useReviewEligibilityQuery(slug, isLoggedIn);
   const eligibility = eligibilityQuery.data;
 
@@ -313,6 +357,10 @@ export function ProductReviewsSection({ slug }: { slug: string }) {
       >
         Trải nghiệm thật từ khách hàng
       </h2>
+
+      {aiSummaryQuery.data?.available === true ? (
+        <AiSummaryCard summary={aiSummaryQuery.data} />
+      ) : null}
 
       {summaryQuery.isLoading ? (
         <div aria-busy="true" aria-label="Đang tải đánh giá" className="mt-6 space-y-3">

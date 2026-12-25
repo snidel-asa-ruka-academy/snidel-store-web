@@ -47,3 +47,36 @@ export interface ClosetMatchResponse {
   productName: string;
   matches: ClosetMatchItem[];
 }
+
+export type ClosetItemSource = "PURCHASED" | "CUSTOM";
+
+export interface WearStat {
+  itemSource: ClosetItemSource;
+  itemRefId: number;
+  wearCount: number;
+  lastWornAt: string | null;
+  costPerWear: number;
+}
+
+export interface RecordWearPayload {
+  itemSource: ClosetItemSource;
+  itemRefId: number;
+}
+
+export interface CalendarEntry {
+  id: number;
+  plannedDate: string;
+  title: string;
+  occasion: string;
+  weatherSummary: string;
+  itemsJson: string;
+  worn: boolean;
+}
+
+export interface CreateCalendarEntryPayload {
+  plannedDate: string;
+  title: string;
+  occasion: string;
+  weatherSummary: string;
+  itemsJson?: string;
+}

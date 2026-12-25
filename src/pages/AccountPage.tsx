@@ -15,7 +15,10 @@ import {
 import {
   useAddClosetItemMutation,
   useClosetOverviewQuery,
+  useClosetWearStatsQuery,
   useDeleteClosetItemMutation,
+  useRecordClosetWearMutation,
+  type WearStat,
 } from "@/features/closet";
 import { getOrderStatusMeta, useOrdersQuery } from "@/features/orders";
 import { useWishlist } from "@/features/wishlist";
@@ -24,6 +27,7 @@ import { isApiError } from "@/types/problemDetail";
 import type { Address, OrderStatus, UpsertAddressRequest } from "@/types/api";
 import { AddressFormDialog } from "@/components/auth/AddressFormDialog";
 import { OrderDetailSheet } from "@/components/auth/OrderDetailSheet";
+import { ClosetCalendarSection } from "@/components/account/ClosetCalendarSection";
 import { LoyaltyClubSection } from "@/components/account/LoyaltyClubSection";
 
 type AccountTab = "profile" | "addresses" | "orders" | "wishlist" | "closet" | "loyalty";
@@ -110,8 +114,10 @@ export default function AccountPage() {
   const wishlist = useWishlist();
 
   const closetQuery = useClosetOverviewQuery(Boolean(profile));
+  const wearStatsQuery = useClosetWearStatsQuery(Boolean(profile));
   const addClosetItemMutation = useAddClosetItemMutation();
   const deleteClosetItemMutation = useDeleteClosetItemMutation();
+  const recordWearMutation = useRecordClosetWearMutation();
   const [closetName, setClosetName] = useState("");
   const [closetCategory, setClosetCategory] = useState("");
   const [closetColor, setClosetColor] = useState("");
@@ -130,6 +136,13 @@ export default function AccountPage() {
   const orders = useMemo(() => ordersQuery.data?.items ?? [], [ordersQuery.data]);
   const purchasedItems = useMemo(() => closetQuery.data?.purchasedItems ?? [], [closetQuery.data]);
   const customItems = useMemo(() => closetQuery.data?.customItems ?? [], [closetQuery.data]);
+  const wearStatsByRef = useMemo(() => {
+    const map = new Map<string, WearStat>();
+    for (const stat of wearStatsQuery.data ?? []) {
+      map.set(`${stat.itemSource}:${stat.itemRefId}`, stat);
+    }
+    return map;
+  }, [wearStatsQuery.data]);
   const addresses = useMemo(() => addressesQuery.data ?? [], [addressesQuery.data]);
 
   function selectTab(tab: AccountTab, focus = false) {
@@ -245,6 +258,15 @@ export default function AccountPage() {
       setClosetSaved(true);
     } catch (caught) {
       setClosetError(friendlyError(caught, "Không thêm được món đồ. Vui lòng thử lại."));
+    }
+  }
+
+  async function handleRecordWear(itemId: number) {
+    setClosetError(null);
+    try {
+      await recordWearMutation.mutateAsync({ itemSource: "CUSTOM", itemRefId: itemId });
+    } catch (caught) {
+      setClosetError(friendlyError(caught, "Không ghi nhận được lượt mặc. Vui lòng thử lại."));
     }
   }
 
@@ -905,6 +927,45 @@ export default function AccountPage() {
                           {item.notes ? (
                             <p className="mt-1 text-[13px] leading-relaxed text-[#7A6658]">{item.notes}</p>
                           ) : null}
+                          {(() => {
+                            const stat = wearStatsByRef.get(`CUSTOM:${item.id}`);
+                            const isRecording =
+                              recordWearMutation.isPending &&
+                              recordWearMutation.variables?.itemRefId === item.id;
+                            return (
+                              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#7A6658]">
+                                {wearStatsQuery.isSuccess ? (
+                                  <>
+                                    <span className="tabular-nums">
+                                      Đã mặc {stat?.wearCount ?? 0} lần
+                                    </span>
+                                    {(stat?.costPerWear ?? 0) > 0 ? (
+                                      <span className="tabular-nums">
+                                        {formatVnd(stat!.costPerWear)}/lần
+                                      </span>
+                                    ) : null}
+                                  </>
+                                ) : wearStatsQuery.isError ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void wearStatsQuery.refetch()}
+                                    className="cursor-pointer underline underline-offset-4 hover:text-[#1F1B1A]"
+                                  >
+                                    Không tải được lượt mặc · Thử lại
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRecordWear(item.id)}
+                                  disabled={isRecording}
+                                  aria-label={`Ghi nhận mặc hôm nay cho ${item.name}`}
+                                  className="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-[#D4C9BC] bg-[#FAF7F2] px-3 text-[12px] font-semibold text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  {isRecording ? "Đang lưu…" : "Mặc hôm nay"}
+                                </button>
+                              </div>
+                            );
+                          })()}
                           <button
                             type="button"
                             onClick={() => void handleDeleteClosetItem(item.id)}
@@ -920,6 +981,8 @@ export default function AccountPage() {
                   </ul>
                 )}
               </section>
+
+              <ClosetCalendarSection enabled={Boolean(profile)} />
             </>
           )}
         </div>
