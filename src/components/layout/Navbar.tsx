@@ -67,7 +67,7 @@ export function Navbar() {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-[11px] font-medium tracking-[0.22em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${
+    `text-[11px] font-medium tracking-[0.14em] whitespace-nowrap shrink-0 uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${
       isActive ? "underline underline-offset-4" : ""
     }`;
 
@@ -80,10 +80,13 @@ export function Navbar() {
             : "border-transparent bg-transparent px-3 py-5 sm:px-5 md:px-10 md:py-6 lg:px-14"
         } text-[#1F1B1A]`}
       >
-        <div className="relative flex items-center justify-between gap-2 sm:gap-4">
-          {/* Left nav (desktop) */}
-          <nav aria-label="Điều hướng chính" className="hidden min-w-0 flex-1 items-center gap-6 lg:flex xl:gap-8">
-            <ul className="flex items-center gap-6 xl:gap-7">
+        <div className="relative flex items-center justify-between gap-2 sm:gap-4 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+          {/* Desktop center nav */}
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden shrink-0 items-center justify-center gap-5 whitespace-nowrap text-[11px] tracking-[0.14em] xl:col-start-2 xl:row-start-1 xl:flex xl:justify-self-center 2xl:gap-7"
+          >
+            <ul className="flex shrink-0 items-center gap-5 whitespace-nowrap 2xl:gap-7">
               {NAV_LINKS.map((link) => (
                 <li key={link.label}>
                   <NavLink to={link.to} className={navLinkClass}>
@@ -92,22 +95,24 @@ export function Navbar() {
                 </li>
               ))}
             </ul>
-            <EditionSwitcher variant="nav" onChange={(id, origin) => {
-              handleEditionChange(id, origin);
-              if (location.pathname === "/shop") {
-                const next = new URLSearchParams(searchParams);
-                next.set("editionCode", id);
-                next.delete("page");
-                setSearchParams(next);
-              }
-            }} />
+            <span className="hidden shrink-0 2xl:inline-flex">
+              <EditionSwitcher variant="nav" onChange={(id, origin) => {
+                handleEditionChange(id, origin);
+                if (location.pathname === "/shop") {
+                  const next = new URLSearchParams(searchParams);
+                  next.set("editionCode", id);
+                  next.delete("page");
+                  setSearchParams(next);
+                }
+              }} />
+            </span>
           </nav>
 
           {/* Mobile left: search */}
-          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          <div className="order-1 flex shrink-0 items-center gap-2 xl:hidden">
             <button
               ref={(el) => {
-                searchTriggerRef.current = el;
+                if (window.innerWidth < 1280) searchTriggerRef.current = el;
               }}
               type="button"
               aria-label="Mở tìm kiếm"
@@ -118,28 +123,27 @@ export function Navbar() {
             </button>
           </div>
 
-          {/* Center wordmark */}
+          {/* Wordmark: left on desktop, center on mobile/tablet */}
           <Link
             to="/"
             aria-label="SNIDEL × ASA & RUKA — Trang chủ"
-            className="shrink-0 font-display text-[15px] font-medium tracking-[0.07em] whitespace-nowrap uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current sm:text-xl sm:tracking-[0.12em] xl:text-[1.65rem]"
+            className="order-2 shrink-0 font-display text-[15px] font-medium tracking-[0.07em] whitespace-nowrap uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current sm:text-xl sm:tracking-[0.12em] xl:order-none xl:col-start-1 xl:row-start-1 xl:justify-self-start 2xl:text-[1.65rem]"
           >
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
           </Link>
 
           {/* Right actions */}
-          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2 lg:min-w-0 lg:flex-1">
+          <div className="order-3 flex shrink-0 items-center justify-end gap-1 sm:gap-2 xl:order-none xl:col-start-3 xl:row-start-1 xl:justify-self-end">
             <button
               ref={(el) => {
-                if (window.innerWidth >= 1024) searchTriggerRef.current = el;
+                if (window.innerWidth >= 1280) searchTriggerRef.current = el;
               }}
               type="button"
               aria-label="Tìm kiếm (phím tắt ⌘K)"
               onClick={() => setSearchOpen(true)}
-              className="hidden cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current lg:inline-flex"
+              className="hidden cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current xl:inline-flex"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden xl:inline">Tìm kiếm</span>
             </button>
 
             {profile && (
@@ -155,7 +159,6 @@ export function Navbar() {
               className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] whitespace-nowrap uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:inline-flex"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden xl:inline">{profile ? "Tài khoản" : "Đăng nhập"}</span>
             </button>
 
             <button
@@ -164,16 +167,16 @@ export function Navbar() {
               aria-label={`Mở giỏ hàng, ${cartCount} sản phẩm`}
               className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] whitespace-nowrap uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             >
-              <ShoppingBag className="h-5 w-5 md:hidden" aria-hidden="true" />
+              <ShoppingBag className="h-5 w-5 md:hidden xl:inline 2xl:hidden" aria-hidden="true" />
               {cartCount > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#9E5A69] px-1 text-[9px] font-semibold text-[#FAF7F2] md:hidden"
+                  className="absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#9E5A69] px-1 text-[9px] font-semibold text-[#FAF7F2] md:hidden xl:flex 2xl:hidden"
                 >
                   {cartCount > 9 ? "9+" : cartCount}
                 </span>
               )}
-              <span className="hidden shrink-0 whitespace-nowrap md:inline">
+              <span className="hidden shrink-0 whitespace-nowrap md:inline xl:hidden 2xl:inline">
                 Giỏ hàng ({cartCount})
               </span>
             </button>
@@ -186,7 +189,7 @@ export function Navbar() {
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
-              className="shrink-0 cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] lg:hidden"
+              className="shrink-0 cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] xl:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
