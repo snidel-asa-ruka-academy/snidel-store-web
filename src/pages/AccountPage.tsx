@@ -24,8 +24,9 @@ import { isApiError } from "@/types/problemDetail";
 import type { Address, OrderStatus, UpsertAddressRequest } from "@/types/api";
 import { AddressFormDialog } from "@/components/auth/AddressFormDialog";
 import { OrderDetailSheet } from "@/components/auth/OrderDetailSheet";
+import { LoyaltyClubSection } from "@/components/account/LoyaltyClubSection";
 
-type AccountTab = "profile" | "addresses" | "orders" | "wishlist" | "closet";
+type AccountTab = "profile" | "addresses" | "orders" | "wishlist" | "closet" | "loyalty";
 
 const TABS: { id: AccountTab; label: string }[] = [
   { id: "profile", label: "Hồ sơ" },
@@ -33,6 +34,7 @@ const TABS: { id: AccountTab; label: string }[] = [
   { id: "orders", label: "Đơn hàng" },
   { id: "wishlist", label: "Yêu thích" },
   { id: "closet", label: "Tủ đồ" },
+  { id: "loyalty", label: "SNIDEL Club" },
 ];
 
 const CLOSET_CATEGORY_OPTIONS = [
@@ -978,6 +980,17 @@ export default function AccountPage() {
           </div>
         ) : null}
       </EditorialDialog>
+
+      {activeTab === "loyalty" ? (
+        <div
+          role="tabpanel"
+          id="account-panel-loyalty"
+          aria-labelledby="account-tab-loyalty"
+          className="py-8"
+        >
+          <LoyaltyClubSection />
+        </div>
+      ) : null}
 
       <OrderDetailSheet orderCode={selectedOrderCode} onClose={() => setSelectedOrderCode(null)} />
     </section>

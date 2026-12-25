@@ -14,6 +14,8 @@ export interface GuestCartItem {
   unitPrice: number;
   quantity: number;
   availableStock: number;
+  isPreorder?: boolean;
+  preorderDepositPercent?: number | null;
 }
 
 interface GuestCartState {

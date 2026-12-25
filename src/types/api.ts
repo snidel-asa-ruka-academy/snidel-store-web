@@ -20,6 +20,7 @@ export type PaymentMethod = "COD" | "SEPAY";
 export type PaymentStatus =
   | "UNPAID"
   | "PAID"
+  | "PARTIALLY_PAID"
   | "FAILED"
   | "PARTIALLY_REFUNDED"
   | "REFUNDED";
@@ -125,6 +126,7 @@ export interface ProductVariant {
   price: number;
   compareAtPrice?: number | null;
   stock: number;
+  reservedStock?: number;
   status: CatalogStatus;
 }
 
@@ -141,6 +143,9 @@ export interface ProductSummary {
   inStock: boolean;
   totalStock?: number;
   status: CatalogStatus;
+  isPreorder?: boolean;
+  preorderReleaseAt?: string | null;
+  preorderDepositPercent?: number | null;
 }
 
 export interface ProductDetail {
@@ -156,6 +161,9 @@ export interface ProductDetail {
   status: CatalogStatus;
   variants: ProductVariant[];
   images: ProductImage[];
+  isPreorder?: boolean;
+  preorderReleaseAt?: string | null;
+  preorderDepositPercent?: number | null;
 }
 
 export interface CartItem {
@@ -172,6 +180,8 @@ export interface CartItem {
   quantity: number;
   availableStock: number;
   lineTotal: number;
+  isPreorder?: boolean;
+  preorderDepositPercent?: number | null;
 }
 
 export interface Cart {
@@ -199,6 +209,8 @@ export interface PlaceOrderRequest {
   voucherCode?: string | null;
   shippingMethod?: "STANDARD" | "EXPRESS";
   shippingProvince?: string;
+  reservationToken?: string | null;
+  useStoreCredit?: boolean;
 }
 
 export interface GuestOrderItemInput {
@@ -218,6 +230,7 @@ export interface PlaceGuestOrderRequest {
   shippingMethod?: "STANDARD" | "EXPRESS";
   shippingProvince?: string;
   items: GuestOrderItemInput[];
+  reservationToken?: string | null;
 }
 
 export interface OrderItem {
@@ -232,6 +245,7 @@ export interface OrderItem {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  fulfillmentGroup?: string;
 }
 
 export interface OrderStatusHistoryItem {
@@ -262,10 +276,14 @@ export interface Order {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   paymentExpiresAt?: string | null;
+  orderType?: string;
   subtotal: number;
   shippingFee: number;
   discountAmount: number;
   totalAmount: number;
+  depositAmount?: number;
+  remainingAmount?: number;
+  balanceDueAt?: string | null;
   recipientName: string;
   recipientPhone: string;
   shippingAddress: string;
@@ -287,6 +305,10 @@ export interface OrderSummary {
   totalAmount: number;
   itemCount: number;
   createdAt: string;
+  orderType?: string;
+  depositAmount?: number;
+  remainingAmount?: number;
+  balanceDueAt?: string | null;
 }
 
 export interface PaymentSession {

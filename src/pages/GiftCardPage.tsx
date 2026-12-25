@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Gift, HeartHandshake } from "lucide-react";
+import { Check, Clock, Gift, HeartHandshake, MailQuestion } from "lucide-react";
 import { Button, Field, Input, StateView } from "@/components/ui";
 import { resolveProductImage } from "@/features/catalog";
 import {
@@ -18,6 +18,48 @@ const secondaryLinkClass =
   "inline-flex min-h-11 items-center justify-center rounded-full border border-[#1F1B1A] px-5 py-2.5 text-sm font-semibold tracking-[0.08em] text-[#1F1B1A] uppercase transition-colors duration-200 hover:bg-[#1F1B1A] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]";
 
 type EnvelopePhase = "closed" | "opening" | "open";
+
+interface GiftThemePalette {
+  envelopeBack: string;
+  envelopeFront: string;
+  envelopeFlap: string;
+  innerCardClass: string;
+  sealClass: string;
+  sealTextClass: string;
+  accentBorderClass: string;
+  accentTextClass: string;
+}
+
+const THEME_PALETTES: Record<"1023" | "1201", GiftThemePalette> = {
+  "1023": {
+    envelopeBack:
+      "linear-gradient(160deg,#F7EAEC 0%,#EEDADD 55%,#E3CAD0 100%)",
+    envelopeFront:
+      "linear-gradient(170deg,#F3E1E4 0%,#EAD3D8 60%,#E1C6CC 100%)",
+    envelopeFlap: "linear-gradient(175deg,#F9EFF1 0%,#EBD7DC 70%,#DFC4CB 100%)",
+    innerCardClass: "border-[#D4C9BC] bg-[#FAF7F2] text-[#1F1B1A]",
+    sealClass: "border-[#8C4A58]/40 bg-[#9E5A69] text-[#FAF7F2]",
+    sealTextClass: "text-[#7A6658]",
+    accentBorderClass: "border-[#D4C9BC]",
+    accentTextClass: "text-[#7A6658]",
+  },
+  "1201": {
+    envelopeBack:
+      "linear-gradient(160deg,#7A3143 0%,#5E2232 55%,#40141F 100%)",
+    envelopeFront:
+      "linear-gradient(170deg,#8C4A58 0%,#6E2A3A 60%,#4A1A26 100%)",
+    envelopeFlap: "linear-gradient(175deg,#9A5464 0%,#733042 70%,#521B29 100%)",
+    innerCardClass: "border-[#D4C9BC]/70 bg-[#FAF7F2] text-[#1F1B1A]",
+    sealClass: "border-[#E7D6B8]/50 bg-[#D4C9BC] text-[#4A1A26]",
+    sealTextClass: "text-[#D4C9BC]",
+    accentBorderClass: "border-[#8C4A58]/50",
+    accentTextClass: "text-[#6E2A3A]",
+  },
+};
+
+function paletteFor(card: GiftCard): GiftThemePalette {
+  return card.cardTheme === "1201" ? THEME_PALETTES["1201"] : THEME_PALETTES["1023"];
+}
 
 export default function GiftCardPage() {
   const { token } = useParams<{ token: string }>();
@@ -153,6 +195,8 @@ function EnvelopeCover({
   onOpen: () => void;
 }) {
   const envelopeEase = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const palette = paletteFor(card);
+  const isHoliday = card.cardTheme === "1201";
 
   return (
     <section
@@ -172,6 +216,11 @@ function EnvelopeCover({
         Dành riêng cho <span className="font-medium text-[#1F1B1A]">{card.recipientName}</span> ·
         Từ <span className="font-medium text-[#1F1B1A]">{card.senderName}</span>
       </p>
+      <p
+        className={`mt-1 text-[10px] font-semibold tracking-[0.2em] uppercase ${palette.accentTextClass}`}
+      >
+        {isHoliday ? "Thiệp mùa lễ hội · 1201 Holiday" : "Thiệp ngày thường · 1023 My Select"}
+      </p>
 
       <div className="mx-auto mt-8 w-full max-w-lg" style={{ perspective: "1200px" }}>
         <div
@@ -181,13 +230,14 @@ function EnvelopeCover({
           {/* Envelope back */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 rounded-sm border border-[#D4C9BC] bg-[linear-gradient(160deg,#F7EAEC_0%,#EEDADD_55%,#E3CAD0_100%)] shadow-[0_24px_60px_-32px_rgba(31,27,26,0.35)]"
+            className="absolute inset-0 rounded-sm border border-[#D4C9BC] shadow-[0_24px_60px_-32px_rgba(31,27,26,0.35)]"
+            style={{ background: palette.envelopeBack }}
           />
 
           {/* Inner card peeking out when the flap opens */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-6 top-6 bottom-14 z-10 flex flex-col items-center justify-center rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] px-5 text-center shadow-sm transition-transform duration-700"
+            className={`absolute inset-x-6 top-6 bottom-14 z-10 flex flex-col items-center justify-center rounded-sm border px-5 text-center shadow-sm transition-transform duration-700 ${palette.innerCardClass}`}
             style={{
               transform: opening ? "translateY(-30px)" : "translateY(0px)",
               transitionTimingFunction: envelopeEase,
@@ -207,8 +257,11 @@ function EnvelopeCover({
           {/* Envelope front pocket with V-notch */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 z-20 bg-[linear-gradient(170deg,#F3E1E4_0%,#EAD3D8_60%,#E1C6CC_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]"
-            style={{ clipPath: "polygon(0 0, 50% 38%, 100% 0, 100% 100%, 0 100%)" }}
+            className="absolute inset-0 z-20 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+            style={{
+              background: palette.envelopeFront,
+              clipPath: "polygon(0 0, 50% 38%, 100% 0, 100% 100%, 0 100%)",
+            }}
           />
 
           {/* Envelope top flap */}
@@ -219,14 +272,14 @@ function EnvelopeCover({
               transform: opening ? "rotateX(-168deg)" : "rotateX(0deg)",
               transitionTimingFunction: envelopeEase,
               clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-              background: "linear-gradient(175deg,#F9EFF1 0%,#EBD7DC 70%,#DFC4CB 100%)",
+              background: palette.envelopeFlap,
             }}
           />
 
           {/* Wax seal */}
           <div
             aria-hidden="true"
-            className={`absolute top-[38%] left-1/2 z-40 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-[#8C4A58]/40 bg-[#9E5A69] text-[#FAF7F2] shadow-[0_8px_20px_-10px_rgba(31,27,26,0.5)] transition-opacity duration-300 ${
+            className={`absolute top-[38%] left-1/2 z-40 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-[0_8px_20px_-10px_rgba(31,27,26,0.5)] transition-opacity duration-300 ${palette.sealClass} ${
               opening ? "opacity-0" : "opacity-100"
             }`}
           >
@@ -247,7 +300,7 @@ function EnvelopeCover({
           {opening ? "Đang mở thiệp…" : "Mở thiệp quà tặng"}
         </Button>
       </div>
-      <p className="mt-3 text-[11px] tracking-[0.12em] text-[#7A6658] uppercase">
+      <p className={`mt-3 text-[11px] tracking-[0.12em] uppercase ${palette.sealTextClass}`}>
         {opening ? "Món quà đang hiện ra…" : "Nhấn để xem lời nhắn bên trong"}
       </p>
     </section>
@@ -265,6 +318,16 @@ function GiftCardContent({
 }) {
   const [justClaimed, setJustClaimed] = useState(false);
   const claimed = card.status === "CLAIMED" || justClaimed;
+  const isPendingPayment = !claimed && card.status === "PENDING_PAYMENT";
+  const isExpired = !claimed && card.status === "EXPIRED";
+  const isNotReadyYet = !claimed && !isPendingPayment && !isExpired && Boolean(card.notReadyYet);
+  const canClaim =
+    !claimed &&
+    !isPendingPayment &&
+    !isExpired &&
+    !isNotReadyYet &&
+    (card.claimable ??
+      (card.status === "PAID_PENDING_CLAIM" || card.status === "PENDING_CLAIM"));
 
   return (
     <div>
@@ -293,12 +356,50 @@ function GiftCardContent({
         <div>
           {claimed ? (
             <ThankYouPanel card={card} />
-          ) : (
+          ) : isPendingPayment ? (
+            <GiftNoticePanel
+              icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+              eyebrow="Thiệp quà đang chờ xác nhận"
+              title="Thiệp quà đang chờ xác nhận thanh toán từ người tặng"
+              body="Người gửi cần hoàn tất thanh toán SePay để thiệp quà được kích hoạt. Bạn có thể quay lại liên kết này sau ít phút — không cần làm gì thêm."
+              actionLabel="Kiểm tra lại"
+              onAction={onRefresh}
+            />
+          ) : isExpired ? (
+            <GiftNoticePanel
+              icon={<MailQuestion className="h-5 w-5" aria-hidden="true" />}
+              eyebrow="Thiệp quà đã hết hạn"
+              title="Thiệp quà đã hết hạn nhận"
+              body="Thiệp quà này đã quá thời hạn nhận quà. Vui lòng liên hệ người gửi để biết thêm chi tiết."
+            />
+          ) : isNotReadyYet ? (
+            <GiftNoticePanel
+              icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+              eyebrow="Món quà đang được gói"
+              title="Món quà sẽ mở vào thời điểm đã hẹn"
+              body={
+                card.expiresAt
+                  ? `Người gửi đã hẹn thời điểm mở thiệp. Hãy quay lại liên kết này đúng thời gian để nhận quà trước ngày ${formatDateTimeVN(card.expiresAt)}.`
+                  : "Người gửi đã hẹn thời điểm mở thiệp. Hãy quay lại liên kết này đúng thời gian để chọn màu, size và địa chỉ nhận hàng."
+              }
+              actionLabel="Kiểm tra lại"
+              onAction={onRefresh}
+            />
+          ) : canClaim ? (
             <ClaimForm
               card={card}
               token={token}
               onClaimed={() => setJustClaimed(true)}
               onRefresh={onRefresh}
+            />
+          ) : (
+            <GiftNoticePanel
+              icon={<Gift className="h-5 w-5" aria-hidden="true" />}
+              eyebrow="Trạng thái thiệp quà"
+              title="Thiệp quà chưa thể xác nhận"
+              body="Vui lòng thử lại sau hoặc liên hệ người gửi để biết thêm chi tiết."
+              actionLabel="Kiểm tra lại"
+              onAction={onRefresh}
             />
           )}
         </div>
@@ -347,6 +448,50 @@ function GiftProductPanel({ card }: { card: GiftCard }) {
   );
 }
 
+function GiftNoticePanel({
+  icon,
+  eyebrow,
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  icon: ReactNode;
+  eyebrow: string;
+  title: string;
+  body: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <section
+      role="status"
+      className="flex h-full flex-col justify-center border border-[#D4C9BC] bg-[#FAF7F2] p-6 sm:p-8"
+    >
+      <div
+        className="flex h-12 w-12 items-center justify-center rounded-full border border-[#D4C9BC] bg-[#F3EDE4] text-[#7A6658]"
+        aria-hidden="true"
+      >
+        {icon}
+      </div>
+      <p className="mt-4 text-[10px] font-semibold tracking-[0.2em] text-[#7A6658] uppercase">
+        {eyebrow}
+      </p>
+      <h2 className="mt-1.5 font-display text-2xl leading-snug text-[#1F1B1A] italic">
+        {title}
+      </h2>
+      <p className="mt-3 text-[13px] leading-relaxed text-[#7A6658]">{body}</p>
+      {actionLabel && onAction ? (
+        <div className="mt-5">
+          <Button type="button" variant="secondary" onClick={onAction}>
+            {actionLabel}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function ThankYouPanel({ card }: { card: GiftCard }) {
   return (
     <section
@@ -370,9 +515,9 @@ function ThankYouPanel({ card }: { card: GiftCard }) {
         Cảm ơn {card.recipientName}
       </h2>
       <p className="mt-3 text-[13px] leading-relaxed text-[#1F1B1A]">
-        SNIDEL đã ghi nhận lựa chọn của bạn cho{" "}
+        Đơn quà tặng của bạn đã được xác nhận và chuyển sang chuẩn bị giao hàng cho{" "}
         <span className="font-medium">{card.productName}</span>. Chúng tôi sẽ liên hệ qua số điện
-        thoại bạn cung cấp để giao món quà đến địa chỉ nhận hàng.
+        thoại bạn cung cấp khi đơn được gửi đi.
       </p>
       {card.claimedAt ? (
         <p className="mt-3 text-[12px] text-[#7A6658]">
@@ -508,6 +653,12 @@ function ClaimForm({
         if (caught.status === 409) {
           if (caught.code === "GIFT_ALREADY_CLAIMED") {
             setSubmitError("Thiệp quà này đã được xác nhận trước đó.");
+          } else if (caught.code === "GIFT_NOT_PAID") {
+            setSubmitError("Thiệp quà đang chờ xác nhận thanh toán từ người tặng.");
+          } else if (caught.code === "GIFT_NOT_READY_YET") {
+            setSubmitError("Món quà chưa đến thời điểm mở thiệp. Vui lòng quay lại sau.");
+          } else if (caught.code === "GIFT_EXPIRED") {
+            setSubmitError("Thiệp quà đã hết hạn nhận.");
           } else if (caught.code === "VARIANT_OUT_OF_STOCK") {
             setSubmitError("Mẫu hoặc size bạn chọn vừa hết hàng. Vui lòng chọn lại.");
           } else {

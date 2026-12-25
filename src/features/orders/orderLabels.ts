@@ -32,6 +32,8 @@ export function getPaymentStatusMeta(status: PaymentStatus): {
       return { label: "Chưa thanh toán", tone: "blush" };
     case "PAID":
       return { label: "Đã thanh toán", tone: "mint" };
+    case "PARTIALLY_PAID":
+      return { label: "Đã đặt cọc", tone: "lavender" };
     case "FAILED":
       return { label: "Thanh toán lỗi", tone: "blush" };
     case "PARTIALLY_REFUNDED":

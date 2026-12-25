@@ -9,6 +9,31 @@ export {
 } from "./shippingFee";
 export { submitSepayCheckoutForm } from "./sepayRedirect";
 export {
+  createReservation,
+  getReservation,
+  releaseReservation,
+  type CreateReservationRequest,
+  type ReservationCreated,
+  type ReservationItemInput,
+  type ReservationItemResult,
+  type ReservationState,
+  type ReservationStatus,
+} from "./reservationApi";
+export {
+  buildOrderStreamUrl,
+  requestGuestRealtimeTicket,
+  requestMemberRealtimeTicket,
+  type OrderUpdateEvent,
+  type PaymentUpdateEvent,
+  type RealtimeTicket,
+} from "./realtimeApi";
+export {
+  isTerminalPaymentStatus,
+  useOrderRealtime,
+  type UseOrderRealtimeOptions,
+  type UseOrderRealtimeResult,
+} from "./useOrderRealtime";
+export {
   getOrderStatusMeta,
   getPaymentStatusMeta,
   getShipmentStatusLabel,

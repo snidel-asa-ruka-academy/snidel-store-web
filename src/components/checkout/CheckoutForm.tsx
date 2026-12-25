@@ -1,15 +1,19 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Button, Field, Input } from "@/components/ui";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useAddressesQuery } from "@/features/auth/useAuthQueries";
 import { useCart, useCartDrawerStore } from "@/features/cart";
 import {
+  createReservation,
   estimateShippingFee,
+  releaseReservation,
   usePlaceGuestOrderMutation,
   usePlaceOrderMutation,
+  type ReservationCreated,
 } from "@/features/orders";
 import { useVoucherPreviewQuery } from "@/features/voucher";
+import { useLoyaltyOverviewQuery } from "@/features/loyalty";
 import { formatVnd } from "@/lib/format";
 import { generateIdempotencyKey } from "@/lib/idempotency";
 import type {
@@ -105,6 +109,13 @@ function addressToFormValues(address: Address): Partial<FormValues> {
   };
 }
 
+function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
 function extractVoucherOrderError(error: ApiError): string | null {
   if (error.status !== 400 && error.status !== 409) return null;
   const fieldError = error.errors?.voucherCode;
@@ -140,7 +151,27 @@ export function CheckoutForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [appliedVoucherCode, setAppliedVoucherCode] = useState<string | null>(null);
   const [voucherSubmitError, setVoucherSubmitError] = useState<string | null>(null);
+  const [useStoreCredit, setUseStoreCredit] = useState(false);
+  const loyaltyQuery = useLoyaltyOverviewQuery(Boolean(profile));
+  const storeCreditBalance = loyaltyQuery.data?.storeCreditBalance ?? 0;
   const formId = useId().replace(/:/g, "");
+
+  const checkoutSessionKeyRef = useRef<string>(generateIdempotencyKey());
+  const reservationTokenRef = useRef<string | null>(null);
+  const orderPlacedRef = useRef(false);
+  const reservationGenRef = useRef(0);
+  const [reservation, setReservation] = useState<ReservationCreated | null>(null);
+  const [reservationNotice, setReservationNotice] = useState<string | null>(null);
+  const [reservationNonce, setReservationNonce] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const hasPreorder = cart.items.some((item) => item.isPreorder);
+  const preorderDepositPercent = hasPreorder
+    ? (cart.items.find((item) => item.isPreorder)?.preorderDepositPercent ?? 30)
+    : null;
+  const itemsKey = cart.items
+    .map((item) => `${item.variantId}x${item.quantity}`)
+    .join(",");
 
   const shippingMethodCode = shippingMethod === "express" ? "EXPRESS" : "STANDARD";
   const shippingQuote = estimateShippingFee(cart.subtotal, values.province, shippingMethodCode);
@@ -209,6 +240,69 @@ export function CheckoutForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, addresses.length]);
 
+  // Pre-order orders require a SePay deposit; COD is not available.
+  useEffect(() => {
+    if (hasPreorder && paymentMethod !== "SEPAY") {
+      setPaymentMethod("SEPAY");
+    }
+  }, [hasPreorder, paymentMethod]);
+
+  // Soft-lock stock for 15 minutes while checkout is open. 409 → polite warning;
+  // 404/503/network → degrade silently, checkout still works without a token.
+  useEffect(() => {
+    if (cart.isLoading || cart.items.length === 0 || orderPlacedRef.current) return;
+    const gen = ++reservationGenRef.current;
+    let cancelled = false;
+    setReservation(null);
+    setReservationNotice(null);
+
+    void createReservation({
+      checkoutSessionKey: checkoutSessionKeyRef.current,
+      items: cart.items.map((item) => ({ variantId: item.variantId, quantity: item.quantity })),
+    })
+      .then((created) => {
+        if (cancelled || gen !== reservationGenRef.current || orderPlacedRef.current) {
+          void releaseReservation(created.reservationToken).catch(() => undefined);
+          return;
+        }
+        reservationTokenRef.current = created.reservationToken;
+        setReservation(created);
+        setNowMs(Date.now());
+      })
+      .catch((error: unknown) => {
+        if (cancelled || gen !== reservationGenRef.current) return;
+        if (error instanceof ApiError && error.status === 409) {
+          setReservationNotice(
+            "Một số sản phẩm trong giỏ vừa được người khác giữ hàng hoặc không đủ tồn kho. Vui lòng kiểm tra lại số lượng trước khi đặt.",
+          );
+        }
+        // 404 / 503 / network: graceful degradation — checkout proceeds without soft-lock.
+      });
+
+    return () => {
+      cancelled = true;
+      reservationGenRef.current += 1;
+      const token = reservationTokenRef.current;
+      reservationTokenRef.current = null;
+      if (token && !orderPlacedRef.current) {
+        void releaseReservation(token).catch(() => undefined);
+      }
+    };
+  }, [cart.isLoading, itemsKey, reservationNonce]);
+
+  // 1s tick for the soft-lock countdown.
+  useEffect(() => {
+    if (!reservation) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [reservation]);
+
+  const reservationRemainingSeconds = reservation
+    ? Math.max(0, Math.ceil((new Date(reservation.expiresAt).getTime() - nowMs) / 1000))
+    : 0;
+  const reservationExpired = Boolean(reservation) && reservationRemainingSeconds <= 0;
+
   // Empty cart guard: redirect to /shop + open empty drawer.
   useEffect(() => {
     if (cart.isLoading) return;
@@ -276,6 +370,7 @@ export function CheckoutForm() {
     setIsSubmitting(true);
     try {
       const voucherCode = appliedVoucherPreview?.code ?? null;
+      const reservationToken = reservationTokenRef.current;
       let response: PlaceOrderResponse;
       let guestContact: string | undefined;
       if (isGuest) {
@@ -293,6 +388,7 @@ export function CheckoutForm() {
             shippingMethod: shippingMethodCode,
             shippingProvince,
             items: cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
+            reservationToken,
           },
         });
         guestContact = values.email.trim() || values.phone.trim();
@@ -320,6 +416,8 @@ export function CheckoutForm() {
                 voucherCode,
                 shippingMethod: shippingMethodCode,
                 shippingProvince,
+                reservationToken,
+                useStoreCredit: useStoreCredit && storeCreditBalance > 0,
               }
             : {
                 recipientName: values.recipientName.trim(),
@@ -330,10 +428,16 @@ export function CheckoutForm() {
                 voucherCode,
                 shippingMethod: shippingMethodCode,
                 shippingProvince,
+                reservationToken,
+                useStoreCredit: useStoreCredit && storeCreditBalance > 0,
               },
         });
         setIdempotencyKey(generateIdempotencyKey());
       }
+
+      // Order consumed the reservation server-side — do not release it on unmount.
+      orderPlacedRef.current = true;
+      reservationTokenRef.current = null;
 
       navigate(`/orders/${response.order.orderCode}`, {
         replace: true,
@@ -414,6 +518,7 @@ export function CheckoutForm() {
           estimatedDays={shippingQuote.estimatedDays}
           voucherPreview={appliedVoucherPreview}
           isMobileCollapsible
+          preorderDepositPercent={hasPreorder ? (preorderDepositPercent ?? 30) : null}
         />
       </div>
 
@@ -425,6 +530,68 @@ export function CheckoutForm() {
           className="flex min-w-0 flex-col gap-5"
         >
           <CheckoutStepper currentStep={1} />
+
+          {profile && storeCreditBalance > 0 ? (
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] px-4 py-3 text-sm text-[#1F1B1A]">
+              <span className="flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={useStoreCredit}
+                  onChange={(e) => setUseStoreCredit(e.target.checked)}
+                  className="h-4 w-4 accent-[#1F1B1A]"
+                />
+                <span>
+                  Dùng ví <strong>Store Credit</strong> (khả dụng {formatVnd(storeCreditBalance)})
+                </span>
+              </span>
+              <span className="text-xs text-[#7A6658]">Tự động khấu trừ khi đặt đơn</span>
+            </label>
+          ) : null}
+
+          {reservationNotice ? (
+            <div
+              role="status"
+              className="rounded-sm border border-[#E2B77A] bg-[#FBF1E2] px-4 py-3 text-sm leading-relaxed text-[#8A5A1F]"
+            >
+              {reservationNotice}
+            </div>
+          ) : null}
+
+          {reservation ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border px-4 py-3 text-sm ${
+                reservationExpired
+                  ? "border-[#E2B77A] bg-[#FBF1E2] text-[#8A5A1F]"
+                  : reservationRemainingSeconds <= 120
+                    ? "border-[#E2B77A] bg-[#FBF1E2] text-[#8A5A1F]"
+                    : "border-[#D4C9BC] bg-[#F3EDE4] text-[#1F1B1A]"
+              }`}
+            >
+              <div className="min-w-0">
+                <p className="font-medium tabular-nums">
+                  {reservationExpired
+                    ? "Phiên giữ hàng đã hết hạn"
+                    : `Giữ hàng trong ${formatCountdown(reservationRemainingSeconds)}`}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed opacity-80">
+                  {reservationExpired
+                    ? "Số lượng giữ chỗ đã được trả về kho. Nhấn “Giữ lại hàng” để giữ chỗ thêm 15 phút trước khi đặt."
+                    : "Chúng tôi tạm giữ số lượng bạn chọn trong 15 phút để tránh bị người khác mua mất. Đặt hàng trước khi hết giờ."}
+                </p>
+              </div>
+              {reservationExpired ? (
+                <button
+                  type="button"
+                  onClick={() => setReservationNonce((n) => n + 1)}
+                  className="shrink-0 cursor-pointer rounded-full border border-[#8A5A1F] px-4 py-1.5 text-xs font-semibold tracking-[0.06em] uppercase transition-colors hover:bg-[#8A5A1F] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  Giữ lại hàng
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           {errorSummary.length > 0 || submitError ? (
             <div
@@ -594,7 +761,23 @@ export function CheckoutForm() {
           </CheckoutSection>
 
           <CheckoutSection number="03" title="Thanh toán">
-            <PaymentOptions value={paymentMethod} onChange={setPaymentMethod} />
+            <PaymentOptions
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+              preorderOnly={hasPreorder}
+            />
+            {hasPreorder ? (
+              <p
+                role="status"
+                className="mt-3 rounded-sm border border-[#D4C9BC] bg-[#F3EDE4] px-3.5 py-2.5 text-xs leading-relaxed text-[#7A6658]"
+              >
+                Đơn đặt trước yêu cầu đặt cọc qua SePay
+                {preorderDepositPercent != null
+                  ? ` (${preorderDepositPercent}% giá trị sản phẩm đặt trước).`
+                  : "."}{" "}
+                Phần còn lại sẽ được thông báo thanh toán khi hàng về.
+              </p>
+            ) : null}
           </CheckoutSection>
 
           <CheckoutSection number="—" title="Mã giảm giá" current={false}>
@@ -627,6 +810,7 @@ export function CheckoutForm() {
             shippingFee={shippingQuote.shippingFee}
             estimatedDays={shippingQuote.estimatedDays}
             voucherPreview={appliedVoucherPreview}
+            preorderDepositPercent={hasPreorder ? (preorderDepositPercent ?? 30) : null}
           />
           <Button
             type="submit"

@@ -41,6 +41,8 @@ export interface UnifiedCartItem {
   quantity: number;
   availableStock: number;
   lineTotal: number;
+  isPreorder?: boolean;
+  preorderDepositPercent?: number | null;
 }
 
 export interface UnifiedCart {
@@ -66,6 +68,8 @@ function mapServerItem(item: CartItem): UnifiedCartItem {
     quantity: item.quantity,
     availableStock: item.availableStock,
     lineTotal: item.lineTotal,
+    isPreorder: item.isPreorder,
+    preorderDepositPercent: item.preorderDepositPercent,
   };
 }
 
@@ -85,6 +89,8 @@ function mapGuestItem(item: GuestCartItem): UnifiedCartItem {
     quantity: item.quantity,
     availableStock: item.availableStock,
     lineTotal: item.unitPrice * item.quantity,
+    isPreorder: item.isPreorder,
+    preorderDepositPercent: item.preorderDepositPercent,
   };
 }
 

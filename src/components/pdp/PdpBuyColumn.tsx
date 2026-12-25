@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { Accordion, Button } from "@/components/ui";
-import { formatVnd } from "@/lib/format";
+import { formatDateVN, formatVnd } from "@/lib/format";
 import type { ProductDetail, ProductVariant } from "@/types/api";
 
 export interface SelectedVariant {
@@ -90,6 +90,22 @@ export function PdpBuyColumn({
           </li>
         </ol>
       </nav>
+
+      {product.isPreorder ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center rounded-full border border-[#1F1B1A] bg-[#1F1B1A] px-3 py-1 text-[10px] font-semibold tracking-[0.18em] text-[#FAF7F2] uppercase">
+            Pre-order
+          </span>
+          <span className="text-[12px] leading-relaxed text-[#7A6658]">
+            {product.preorderReleaseAt
+              ? `Dự kiến về hàng ${formatDateVN(product.preorderReleaseAt)}`
+              : "Dự kiến về hàng theo lịch nhà cung cấp"}
+            {product.preorderDepositPercent != null
+              ? ` · Đặt cọc ${product.preorderDepositPercent}% qua SePay`
+              : " · Đặt cọc qua SePay khi thanh toán"}
+          </span>
+        </div>
+      ) : null}
 
       <h1 className="mt-4 font-display text-[28px] leading-tight font-medium text-[#1F1B1A] md:text-[32px]">
         {product.name}

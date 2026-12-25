@@ -135,20 +135,27 @@ export function ShippingOptions({ value, onChange }: ShippingOptionsProps) {
 export interface PaymentOptionsProps {
   value: PaymentMethod;
   onChange: (value: PaymentMethod) => void;
+  /** Pre-order items require a SePay deposit; COD is unavailable. */
+  preorderOnly?: boolean;
 }
 
-export function PaymentOptions({ value, onChange }: PaymentOptionsProps) {
+export function PaymentOptions({ value, onChange, preorderOnly = false }: PaymentOptionsProps) {
   const options: { id: PaymentMethod; title: string; description: string }[] = [
     {
       id: "COD",
       title: "Thanh toán khi nhận hàng (COD)",
-      description: "Thanh toán tiền mặt hoặc thẻ khi đơn hàng được giao tới bạn.",
+      description: preorderOnly
+        ? "Không áp dụng cho đơn đặt trước — đơn đặt trước yêu cầu đặt cọc qua SePay."
+        : "Thanh toán tiền mặt hoặc thẻ khi đơn hàng được giao tới bạn.",
     },
     {
       id: "SEPAY",
-      title: "Chuyển khoản ngân hàng (SePay QR)",
-      description:
-        "Quét mã QR / chuyển khoản theo thông tin trong trang xác nhận đơn. Trạng thái thanh toán được cập nhật tự động.",
+      title: preorderOnly
+        ? "Đặt cọc qua SePay QR"
+        : "Chuyển khoản ngân hàng (SePay QR)",
+      description: preorderOnly
+        ? "Quét mã QR / chuyển khoản tiền cọc theo thông tin trong trang xác nhận đơn. Phần còn lại thanh toán khi hàng về."
+        : "Quét mã QR / chuyển khoản theo thông tin trong trang xác nhận đơn. Trạng thái thanh toán được cập nhật tự động.",
     },
   ];
 
@@ -158,13 +165,17 @@ export function PaymentOptions({ value, onChange }: PaymentOptionsProps) {
       <div className="grid gap-2.5">
         {options.map((opt) => {
           const selected = value === opt.id;
+          const disabled = preorderOnly && opt.id === "COD";
           return (
             <label
               key={opt.id}
-              className={`cursor-pointer rounded-sm border p-3.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#1F1B1A] ${
-                selected
-                  ? "border-[#1F1B1A] bg-[#FAF7F2]"
-                  : "border-[#D4C9BC] bg-white hover:border-[#1F1B1A]"
+              aria-disabled={disabled || undefined}
+              className={`rounded-sm border p-3.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#1F1B1A] ${
+                disabled
+                  ? "cursor-not-allowed border-[#D4C9BC] bg-[#F3EDE4] opacity-60"
+                  : selected
+                    ? "cursor-pointer border-[#1F1B1A] bg-[#FAF7F2]"
+                    : "cursor-pointer border-[#D4C9BC] bg-white hover:border-[#1F1B1A]"
               }`}
             >
               <span className="flex items-start gap-2.5">
@@ -173,8 +184,9 @@ export function PaymentOptions({ value, onChange }: PaymentOptionsProps) {
                   name="payment-method"
                   value={opt.id}
                   checked={selected}
+                  disabled={disabled}
                   onChange={() => onChange(opt.id)}
-                  className="mt-0.5 h-4 w-4 accent-[#1F1B1A]"
+                  className="mt-0.5 h-4 w-4 accent-[#1F1B1A] disabled:cursor-not-allowed"
                 />
                 <span>
                   <span className="block text-sm font-semibold text-[#1F1B1A]">{opt.title}</span>

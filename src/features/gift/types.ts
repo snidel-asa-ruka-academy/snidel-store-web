@@ -1,4 +1,16 @@
-export type GiftStatus = "PENDING_CLAIM" | "CLAIMED" | string;
+import type { PaymentSession } from "@/types/api";
+
+export type GiftStatus =
+  | "PENDING_PAYMENT"
+  | "PAID_PENDING_CLAIM"
+  | "PENDING_CLAIM"
+  | "CLAIMED"
+  | "EXPIRED"
+  | string;
+
+export type GiftCardTheme = "1023" | "1201";
+
+export type GiftPaymentStatus = "UNPAID" | "PAID" | "REFUNDED" | "EXPIRED" | string;
 
 /**
  * Variant exposed to the gift recipient.
@@ -26,6 +38,10 @@ export interface GiftCard {
   availableVariants: GiftVariant[];
   claimedAt?: string | null;
   createdAt: string;
+  cardTheme?: GiftCardTheme;
+  claimable?: boolean;
+  notReadyYet?: boolean;
+  expiresAt?: string | null;
 }
 
 /** Response returned by POST /api/v1/gifts. */
@@ -35,6 +51,13 @@ export interface GiftCreated {
   productName: string;
   recipientName: string;
   createdAt: string;
+  cardTheme?: GiftCardTheme;
+  paymentStatus?: GiftPaymentStatus;
+  orderCode?: string | null;
+  amountSnapshot?: number | null;
+  scheduledSendAt?: string | null;
+  expiresAt?: string | null;
+  paymentSession?: PaymentSession | null;
 }
 
 export interface CreateGiftRequest {
@@ -43,6 +66,9 @@ export interface CreateGiftRequest {
   giftMessage?: string;
   productSlug: string;
   editionCode?: string | null;
+  cardTheme?: GiftCardTheme;
+  scheduledSendAt?: string | null;
+  prepaid?: boolean;
 }
 
 export interface ClaimGiftRequest {
@@ -64,4 +90,11 @@ export interface SentGift {
   editionCode?: string | null;
   claimedAt?: string | null;
   createdAt: string;
+  cardTheme?: GiftCardTheme;
+  paymentStatus?: GiftPaymentStatus;
+  orderCode?: string | null;
+  amountSnapshot?: number | null;
+  scheduledSendAt?: string | null;
+  expiresAt?: string | null;
+  paymentSession?: PaymentSession | null;
 }

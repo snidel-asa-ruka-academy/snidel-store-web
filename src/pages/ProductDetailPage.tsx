@@ -22,6 +22,7 @@ import { useCart, useCartDrawerStore } from "@/features/cart";
 import { useWishlist } from "@/features/wishlist";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
+import { trackEvent } from "@/lib/analytics";
 import { isApiError } from "@/types/problemDetail";
 import type { ProductVariant } from "@/types/api";
 
@@ -206,8 +207,11 @@ export default function ProductDetailPage() {
   const product = productQuery.data;
 
   useEffect(() => {
-    if (product?.slug) trackRecentViewedSlug(product.slug);
-  }, [product?.slug]);
+    if (product?.slug) {
+      trackRecentViewedSlug(product.slug);
+      trackEvent("VIEW_PDP", { productId: product.id });
+    }
+  }, [product?.slug, product?.id]);
 
   const gallery = useMemo(() => {
     if (!product) return [];
@@ -252,6 +256,8 @@ export default function ProductDetailPage() {
       unitPrice: variant.price,
       quantity: 1,
       availableStock: variant.stock,
+      isPreorder: product.isPreorder,
+      preorderDepositPercent: product.preorderDepositPercent ?? null,
     };
   };
 

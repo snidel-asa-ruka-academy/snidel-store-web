@@ -1,7 +1,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
-import { formatVnd } from "@/lib/format";
+import { formatDateVN, formatVnd } from "@/lib/format";
 import { formatEditDisplay, resolveProductModeImage } from "@/features/catalog";
 import type { ProductSummary } from "@/types/api";
 import { Badge } from "./Badge";
@@ -56,7 +56,8 @@ export const ProductCard = memo(function ProductCard({
   const activeIsModel = activeSrc.startsWith("/images-1/models/");
 
   const editionTag = formatEditDisplay(product.editionCode, product.editLabel);
-  const isSoldOut = !product.inStock || product.totalStock === 0;
+  const isPreorder = Boolean(product.isPreorder);
+  const isSoldOut = !isPreorder && (!product.inStock || product.totalStock === 0);
   const lowStock =
     !isSoldOut && typeof product.totalStock === "number" && product.totalStock > 0 && product.totalStock <= 5
       ? product.totalStock
@@ -100,7 +101,11 @@ export const ProductCard = memo(function ProductCard({
           </div>
         ) : null}
 
-        {isSoldOut ? (
+        {isPreorder ? (
+          <div className="absolute top-2.5 right-2.5">
+            <Badge label="PRE-ORDER" tone="charcoal" />
+          </div>
+        ) : isSoldOut ? (
           <div className="absolute top-2.5 right-2.5">
             <Badge label="Hết hàng" tone="cream" />
           </div>
@@ -137,7 +142,17 @@ export const ProductCard = memo(function ProductCard({
         <span className="text-sm font-semibold text-[#1F1B1A] tabular-nums">
           {formatVnd(product.basePrice)}
         </span>
-        {lowStock !== null ? (
+        {isPreorder ? (
+          <span className="text-[11px] leading-relaxed text-[#7A6658]">
+            Đặt trước
+            {product.preorderReleaseAt
+              ? ` · dự kiến về ${formatDateVN(product.preorderReleaseAt)}`
+              : ""}
+            {product.preorderDepositPercent != null
+              ? ` · cọc ${product.preorderDepositPercent}%`
+              : ""}
+          </span>
+        ) : lowStock !== null ? (
           <span className="text-[11px] tracking-[0.08em] text-[#9E5A69] italic">
             Chỉ còn {lowStock} chiếc
           </span>

@@ -9,15 +9,17 @@ import { isApiError } from "@/types/problemDetail";
 import {
   getOrderStatusMeta,
   getPaymentStatusMeta,
+  isTerminalPaymentStatus,
   useGuestPaymentStatusQuery,
   useOrderDetailQuery,
+  useOrderRealtime,
   usePaymentStatusQuery,
   useRetryGuestPaymentMutation,
   useRetryPaymentMutation,
 } from "@/features/orders";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
-import type { Order, PaymentSession, PaymentStatus } from "@/types/api";
+import type { Order, OrderStatus, PaymentSession, PaymentStatus } from "@/types/api";
 
 interface OrderLocationState {
   order?: Order;
@@ -36,11 +38,8 @@ function readStoredGuestContact(orderCode: string | undefined): string | null {
   }
 }
 
-function isTerminalPaymentStatus(status: PaymentStatus | undefined): boolean {
-  return status === "PAID" || status === "FAILED" || status === "REFUNDED";
-}
-
 function OrderItemsList({ order }: { order: Order }) {
+  const isPreorder = order.orderType === "PREORDER";
   return (
     <section aria-label="Sản phẩm trong đơn" className="rounded-sm border border-[#D4C9BC] bg-white p-5 md:p-6">
       <h2 className="font-display text-xl text-[#1F1B1A] italic">Sản phẩm đã đặt</h2>
@@ -89,6 +88,28 @@ function OrderItemsList({ order }: { order: Order }) {
           <dt className="font-semibold text-[#1F1B1A]">Tổng thanh toán</dt>
           <dd className="text-lg font-semibold tabular-nums">{formatVnd(order.totalAmount)}</dd>
         </div>
+        {isPreorder && order.depositAmount != null ? (
+          <>
+            <div className="flex justify-between border-t border-[#D4C9BC]/70 pt-3">
+              <dt className="text-[#7A6658]">Tiền cọc đặt trước</dt>
+              <dd className="font-semibold text-[#1F1B1A] tabular-nums">
+                {formatVnd(order.depositAmount)}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-[#7A6658]">Còn lại khi hàng về</dt>
+              <dd className="tabular-nums">
+                {formatVnd(order.remainingAmount ?? Math.max(0, order.totalAmount - order.depositAmount))}
+              </dd>
+            </div>
+            {order.balanceDueAt ? (
+              <div className="flex justify-between">
+                <dt className="text-[#7A6658]">Hạn thanh toán phần còn lại</dt>
+                <dd className="tabular-nums">{formatDateTimeVN(order.balanceDueAt)}</dd>
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </dl>
     </section>
   );
@@ -152,14 +173,41 @@ export default function OrderSuccessPage() {
 
   const isSepayOrder =
     order?.paymentMethod === "SEPAY" || paymentSession?.provider === "SEPAY";
+  const isPreorder = order?.orderType === "PREORDER";
+
+  const [livePaymentStatus, setLivePaymentStatus] = useState<PaymentStatus | undefined>(undefined);
+  const [liveOrderStatus, setLiveOrderStatus] = useState<OrderStatus | undefined>(undefined);
+
+  useEffect(() => {
+    setLivePaymentStatus(undefined);
+    setLiveOrderStatus(undefined);
+  }, [orderCode]);
 
   const effectivePaymentStatus: PaymentStatus | undefined =
-    order?.paymentStatus ?? undefined;
+    livePaymentStatus ?? order?.paymentStatus ?? undefined;
 
-  const shouldPollBase =
+  const shouldWatchPayment =
     Boolean(isSepayOrder && orderCode) &&
-    !isTerminalPaymentStatus(effectivePaymentStatus);
+    !isTerminalPaymentStatus(effectivePaymentStatus, isPreorder);
 
+  const realtime = useOrderRealtime({
+    orderCode,
+    enabled: shouldWatchPayment && (isMember || Boolean(guestContact)),
+    isMember,
+    guestContact,
+    isPreorder,
+    onPaymentUpdate: (event) => {
+      setLivePaymentStatus(event.paymentStatus);
+      setLiveOrderStatus(event.orderStatus);
+    },
+    onOrderUpdate: (event) => {
+      setLiveOrderStatus(event.orderStatus);
+      setLivePaymentStatus(event.paymentStatus);
+    },
+  });
+
+  // Fallback polling only when SSE is unavailable/disconnected.
+  const shouldPollBase = shouldWatchPayment && realtime.fallback;
   const shouldPollMember = shouldPollBase && isMember;
   const shouldPollGuest = shouldPollBase && !isMember && Boolean(guestContact);
 
@@ -174,31 +222,17 @@ export default function OrderSuccessPage() {
       : null,
     {
       enabled: shouldPollGuest,
-      refetchInterval: shouldPollGuest ? 4000 : false,
+      refetchInterval: shouldPollGuest ? 10000 : false,
     },
   );
-
-  const [pollTick, setPollTick] = useState(0);
-
-  // Poll every 4s while the payment is pending; stop on terminal status/unmount.
-  useEffect(() => {
-    if (!shouldPollMember) return;
-    const timer = window.setInterval(() => setPollTick((t) => t + 1), 4000);
-    return () => window.clearInterval(timer);
-  }, [shouldPollMember]);
-
-  useEffect(() => {
-    if (!shouldPollMember || pollTick === 0) return;
-    void paymentStatusQuery.refetch();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pollTick]);
 
   const polledStatus = isMember
     ? paymentStatusQuery.data?.paymentStatus
     : guestPaymentStatusQuery.data?.paymentStatus;
   const displayPaymentStatus: PaymentStatus =
-    polledStatus ?? effectivePaymentStatus ?? "UNPAID";
-  const isPollingPayment = shouldPollMember || shouldPollGuest;
+    livePaymentStatus ?? polledStatus ?? effectivePaymentStatus ?? "UNPAID";
+  const isPollingPayment =
+    shouldWatchPayment && (isMember || Boolean(guestContact)) && (realtime.connected || realtime.fallback);
 
   const retryMutation = useRetryPaymentMutation();
   const guestRetryMutation = useRetryGuestPaymentMutation();
@@ -231,13 +265,17 @@ export default function OrderSuccessPage() {
     }
   };
 
-  const orderMeta = order ? getOrderStatusMeta(order.status) : null;
+  const displayOrderStatus = liveOrderStatus ?? order?.status;
+  const orderMeta = order && displayOrderStatus ? getOrderStatusMeta(displayOrderStatus) : null;
   const paymentMeta = getPaymentStatusMeta(displayPaymentStatus);
 
   const isLoadingGuestLookupHint = !order && !orderQuery.isLoading && !isMember;
 
   const heading = useMemo(() => {
     if (!order) return "Đơn hàng của bạn";
+    if (order.orderType === "PREORDER" && displayPaymentStatus === "PARTIALLY_PAID") {
+      return "Đã nhận tiền cọc đặt trước";
+    }
     if (order.paymentMethod === "SEPAY" && displayPaymentStatus !== "PAID") {
       return "Hoàn tất chuyển khoản để xác nhận đơn";
     }
@@ -305,9 +343,15 @@ export default function OrderSuccessPage() {
         <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-[#7A6658]">
           {order.paymentMethod === "COD"
             ? "Đơn hàng đã được ghi nhận. Bạn sẽ thanh toán khi nhận hàng — vui lòng chuẩn bị sẵn số tiền cần thanh toán."
-            : displayPaymentStatus === "PAID"
-              ? "Thanh toán SePay đã được xác nhận. Đơn hàng sẽ sớm được xử lý và giao tới bạn."
-              : "Đơn hàng đã được ghi nhận. Vui lòng hoàn tất chuyển khoản SePay bên dưới để cửa hàng xác nhận và giao hàng."}
+            : isPreorder && displayPaymentStatus === "PARTIALLY_PAID"
+              ? `Đã thanh toán tiền cọc · Còn lại ${
+                  order.remainingAmount != null
+                    ? formatVnd(order.remainingAmount)
+                    : formatVnd(Math.max(0, order.totalAmount - (order.depositAmount ?? 0)))
+                } khi hàng về. Cửa hàng sẽ thông báo khi hàng sẵn sàng giao.`
+              : displayPaymentStatus === "PAID"
+                ? "Thanh toán SePay đã được xác nhận. Đơn hàng sẽ sớm được xử lý và giao tới bạn."
+                : "Đơn hàng đã được ghi nhận. Vui lòng hoàn tất chuyển khoản SePay bên dưới để cửa hàng xác nhận và giao hàng."}
         </p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
           {orderMeta ? <Badge label={orderMeta.label} tone={orderMeta.tone} /> : null}
@@ -323,7 +367,11 @@ export default function OrderSuccessPage() {
           <PaymentPanel
             payment={paymentSession ?? { provider: "SEPAY", requiresRedirect: false }}
             orderCode={order.orderCode}
-            orderTotal={order.totalAmount}
+            orderTotal={
+              isPreorder && order.depositAmount != null && order.depositAmount > 0
+                ? order.depositAmount
+                : order.totalAmount
+            }
             paymentStatus={displayPaymentStatus}
             isPolling={isPollingPayment}
             onRetry={() => void handleRetry()}

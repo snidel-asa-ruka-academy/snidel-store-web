@@ -15,6 +15,8 @@ export interface CheckoutSummaryProps {
   /** Validated voucher preview, when a voucher has been applied. */
   voucherPreview?: VoucherPreview | null;
   isMobileCollapsible?: boolean;
+  /** Deposit percent (10–100) when the cart contains pre-order items. */
+  preorderDepositPercent?: number | null;
 }
 
 function resolveSummaryTotal(
@@ -39,6 +41,7 @@ function SummaryBody({
   estimatedDays,
   total,
   voucherPreview,
+  preorderDepositPercent,
 }: Omit<CheckoutSummaryProps, "isMobileCollapsible">) {
   const validVoucher = voucherPreview?.valid ? voucherPreview : null;
   const discountAmount = validVoucher?.discountAmount ?? 0;
@@ -47,6 +50,19 @@ function SummaryBody({
   const effectiveShippingFee =
     shippingFee != null ? Math.max(0, shippingFee - shippingDiscount) : null;
   const resolvedTotal = resolveSummaryTotal(subtotal, shippingFee, total, voucherPreview);
+  const depositPercent =
+    preorderDepositPercent != null
+      ? Math.min(100, Math.max(10, preorderDepositPercent))
+      : null;
+  const depositAmount =
+    depositPercent != null
+      ? Math.min(
+          resolvedTotal,
+          Math.max(1000, Math.round((subtotal * depositPercent) / 100 / 1000) * 1000),
+        )
+      : null;
+  const remainingAmount =
+    depositAmount != null ? Math.max(0, resolvedTotal - depositAmount) : null;
 
   return (
     <div>
@@ -127,6 +143,23 @@ function SummaryBody({
             {formatVnd(resolvedTotal)}
           </dd>
         </div>
+        {depositAmount != null && remainingAmount != null && depositPercent != null ? (
+          <div className="mt-3 space-y-1.5 rounded-sm border border-[#D4C9BC] bg-white/60 px-3 py-2.5 text-xs">
+            <p className="text-[10px] font-semibold tracking-[0.16em] text-[#7A6658] uppercase">
+              Đặt cọc đơn đặt trước · {depositPercent}%
+            </p>
+            <div className="flex justify-between gap-3">
+              <dt className="text-[#7A6658]">Đặt cọc hôm nay (SePay)</dt>
+              <dd className="font-semibold text-[#1F1B1A] tabular-nums">
+                {formatVnd(depositAmount)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-[#7A6658]">Còn lại khi hàng về</dt>
+              <dd className="text-[#1F1B1A] tabular-nums">{formatVnd(remainingAmount)}</dd>
+            </div>
+          </div>
+        ) : null}
       </dl>
       {shippingFee == null ? (
         <p className="mt-2 text-xs text-[#7A6658]">
@@ -147,6 +180,7 @@ export function CheckoutSummary({
   total,
   voucherPreview,
   isMobileCollapsible = false,
+  preorderDepositPercent = null,
 }: CheckoutSummaryProps) {
   const [expanded, setExpanded] = useState(false);
   const resolvedTotal = resolveSummaryTotal(subtotal, shippingFee, total, voucherPreview);
@@ -181,6 +215,7 @@ export function CheckoutSummary({
               estimatedDays={estimatedDays}
               total={total}
               voucherPreview={voucherPreview}
+              preorderDepositPercent={preorderDepositPercent}
             />
           </div>
         ) : null}
@@ -199,6 +234,7 @@ export function CheckoutSummary({
           estimatedDays={estimatedDays}
           total={total}
           voucherPreview={voucherPreview}
+          preorderDepositPercent={preorderDepositPercent}
         />
       </div>
     </div>
