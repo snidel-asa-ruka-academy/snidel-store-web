@@ -20,6 +20,7 @@ export interface LookbookResponse {
   editionCode: string | null;
   creatorName: string;
   viewCount: number;
+  referralCount?: number;
   isPublic: boolean;
   items: LookbookItemResponse[];
   totalPrice: number;

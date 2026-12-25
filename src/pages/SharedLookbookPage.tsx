@@ -8,7 +8,7 @@ import { EDITIONS } from "@/data/capsule";
 import { useAuthModalStore, useAuthStore } from "@/features/auth";
 import { catalogApi, resolveProductImage } from "@/features/catalog";
 import { useCart, useCartDrawerStore } from "@/features/cart";
-import { useSharedLookbookQuery } from "@/features/lookbook";
+import { saveLookbookRef, useSharedLookbookQuery } from "@/features/lookbook";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
 import { isApiError } from "@/types/problemDetail";
@@ -55,6 +55,11 @@ export default function SharedLookbookPage() {
   const createTriggerRef = useRef<HTMLButtonElement>(null);
 
   const lookbookTitle = query.data?.title;
+  const lookbookShareSlug = query.data?.shareSlug;
+  useEffect(() => {
+    if (lookbookShareSlug) saveLookbookRef(lookbookShareSlug);
+  }, [lookbookShareSlug]);
+
   useEffect(() => {
     if (!lookbookTitle) return;
     const previousTitle = document.title;
@@ -260,6 +265,14 @@ export default function SharedLookbookPage() {
           </span>
           <span aria-hidden="true">·</span>
           <span>{lookbook.items.length} sản phẩm</span>
+          {lookbook.referralCount && lookbook.referralCount > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center rounded-full border border-[#D4C9BC] bg-[#F3EDE4] px-3 py-0.5 text-[11px] font-medium tracking-[0.12em] text-[#7A6658] uppercase tabular-nums">
+                {lookbook.referralCount} đơn qua link
+              </span>
+            </>
+          ) : null}
         </div>
 
         {lookbook.description ? (

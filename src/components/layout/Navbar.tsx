@@ -13,6 +13,7 @@ import type { DropOrigin } from "@/components/ui/LiquidDropOverlay";
 const NAV_LINKS = [
   { label: "Bộ sưu tập", to: "/shop" },
   { label: "Lookbook", to: "/lookbook" },
+  { label: "Thử đồ AI", to: "/try-on" },
   { label: "Tra cứu đơn", to: "/lookup" },
 ] as const;
 

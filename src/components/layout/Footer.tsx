@@ -10,6 +10,7 @@ const FOOTER_COLUMNS: {
     links: [
       { label: "Bộ sưu tập", to: "/shop" },
       { label: "Lookbook", to: "/lookbook" },
+      { label: "Thử đồ AI & Bìa tạp chí", to: "/try-on" },
       { label: "Tra cứu đơn hàng", to: "/lookup" },
       { label: "Tài khoản", to: "/account" },
     ],

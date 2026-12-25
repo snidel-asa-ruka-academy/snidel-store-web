@@ -4,6 +4,8 @@ import { Badge, Button } from "@/components/ui";
 import { PaymentPanel } from "@/components/checkout/PaymentPanel";
 import { useAuthStore } from "@/features/auth/authStore";
 import { resolveProductImage } from "@/features/catalog";
+import { clearLookbookRef, getLookbookRef, recordLookbookReferral } from "@/features/lookbook";
+import { isApiError } from "@/types/problemDetail";
 import {
   getOrderStatusMeta,
   getPaymentStatusMeta,
@@ -100,6 +102,22 @@ export default function OrderSuccessPage() {
 
   const orderQuery = useOrderDetailQuery(orderCode, stateOrder == null && isMember);
   const order: Order | undefined = stateOrder ?? orderQuery.data;
+
+  const referralSentRef = useRef(false);
+  useEffect(() => {
+    if (!isMember || !orderCode || referralSentRef.current) return;
+    const shareSlug = getLookbookRef();
+    if (!shareSlug) return;
+    referralSentRef.current = true;
+    void recordLookbookReferral({ shareSlug, orderCode })
+      .then(() => clearLookbookRef())
+      .catch((error: unknown) => {
+        if (isApiError(error) && (error.status === 400 || error.status === 404)) {
+          clearLookbookRef();
+        }
+        // Other failures stay silent; order confirmation UI is never blocked.
+      });
+  }, [isMember, orderCode]);
 
   const isSepayOrder =
     order?.paymentMethod === "SEPAY" || paymentSession?.provider === "SEPAY";

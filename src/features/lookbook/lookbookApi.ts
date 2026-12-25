@@ -19,3 +19,12 @@ export function createLookbook(payload: CreateLookbookRequest): Promise<Lookbook
 export function deleteLookbook(id: number): Promise<void> {
   return apiClient.delete<void>(`/api/v1/lookbooks/${id}`);
 }
+
+export interface RecordLookbookReferralRequest {
+  shareSlug: string;
+  orderCode: string;
+}
+
+export function recordLookbookReferral(payload: RecordLookbookReferralRequest): Promise<void> {
+  return apiClient.post<void>("/api/v1/lookbooks/referrals", payload);
+}

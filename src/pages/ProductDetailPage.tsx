@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { BellRing, Check, Heart } from "lucide-react";
+import { ArrowUpRight, BellRing, Check, Heart } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
@@ -395,6 +395,34 @@ export default function ProductDetailPage() {
           {selectedVariant && selectedVariant.stock <= 0 ? (
             <RestockAlertCard variant={selectedVariant} />
           ) : null}
+
+          <nav aria-label="Công cụ biên tập" className="mt-6 border-t border-[#D4C9BC]/70 pt-4">
+            <p className="text-[10px] font-semibold tracking-[0.2em] text-[#7A6658] uppercase">
+              Công cụ biên tập
+            </p>
+            <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:gap-x-6">
+              <Link
+                to={`/passport/${product.slug}`}
+                className="group inline-flex items-center gap-1.5 text-[12px] font-medium tracking-[0.08em] text-[#1F1B1A] underline decoration-[#D4C9BC] underline-offset-4 transition-colors hover:text-[#9E5A69] hover:decoration-[#9E5A69] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                <span>Hộ chiếu sản phẩm (DPP)</span>
+                <ArrowUpRight
+                  className="h-3 w-3 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+              <Link
+                to={`/try-on?product=${encodeURIComponent(product.slug)}`}
+                className="group inline-flex items-center gap-1.5 text-[12px] font-medium tracking-[0.08em] text-[#1F1B1A] underline decoration-[#D4C9BC] underline-offset-4 transition-colors hover:text-[#9E5A69] hover:decoration-[#9E5A69] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                <span>Thử đồ &amp; Bìa tạp chí</span>
+                <ArrowUpRight
+                  className="h-3 w-3 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
+          </nav>
         </div>
       </div>
 

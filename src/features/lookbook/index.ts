@@ -3,7 +3,10 @@ export {
   deleteLookbook,
   fetchMyLookbooks,
   fetchSharedLookbook,
+  recordLookbookReferral,
 } from "./lookbookApi";
+export type { RecordLookbookReferralRequest } from "./lookbookApi";
+export { clearLookbookRef, getLookbookRef, saveLookbookRef } from "./referralStorage";
 export {
   LOOKBOOK_QUERY_KEYS,
   useCreateLookbookMutation,
