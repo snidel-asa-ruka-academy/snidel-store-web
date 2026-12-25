@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link } from "react-router";
-import { Heart, MapPin, Package, Plus, Shirt, Trash2 } from "lucide-react";
+import { Heart, MapPin, Menu, Package, Plus, Shirt, Trash2 } from "lucide-react";
 import { Badge, Button, Chip, EditorialDialog, Field, Input, Skeleton } from "@/components/ui";
 import {
   signOutUser,
@@ -89,6 +89,7 @@ export default function AccountPage() {
   const openAuthModal = useAuthModalStore((s) => s.open);
 
   const [activeTab, setActiveTab] = useState<AccountTab>("profile");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const updateProfileMutation = useUpdateProfileMutation();
@@ -344,38 +345,104 @@ export default function AccountPage() {
         </Button>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Thông tin tài khoản"
-        onKeyDown={handleTabKeyDown}
-        className="mt-2 flex overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#D4C9BC]"
-      >
-        {TABS.map((tab, index) => {
-          const selected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              ref={(element) => {
-                tabRefs.current[index] = element;
-              }}
-              type="button"
-              role="tab"
-              id={`account-tab-${tab.id}`}
-              aria-selected={selected}
-              aria-controls={`account-panel-${tab.id}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
-              className={`-mb-px shrink-0 cursor-pointer border-b-2 px-4 py-4 text-[11px] font-semibold tracking-[0.18em] whitespace-nowrap uppercase transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] ${
-                selected
-                  ? "border-[#7A6658] text-[#1F1B1A]"
-                  : "border-transparent text-[#7A6658] hover:text-[#1F1B1A]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Mobile account navigation trigger + slide-in drawer */}
+      <div className="mt-4 flex items-center justify-between border-y border-[#D4C9BC] py-3 md:hidden">
+        <span className="text-[11px] font-semibold tracking-[0.18em] text-[#1F1B1A] uppercase">
+          {TABS.find((tab) => tab.id === activeTab)?.label ?? "Hồ sơ"}
+        </span>
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          aria-expanded={mobileNavOpen}
+          aria-label="Mở danh mục tài khoản"
+          className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-[#D4C9BC] bg-white px-3 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#1F1B1A] uppercase"
+        >
+          <Menu className="h-3.5 w-3.5" aria-hidden="true" />
+          Danh mục
+        </button>
       </div>
+
+      <EditorialDialog
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        variant="sheet-right"
+        label="Danh mục tài khoản"
+        className="w-72 max-w-[82vw]"
+      >
+        <div className="flex h-full flex-col bg-[#FAF7F2]">
+          <header className="flex items-center justify-between border-b border-[#D4C9BC] px-5 py-4">
+            <h2 className="font-display text-xl text-[#1F1B1A] italic">Tài khoản</h2>
+            <button
+              type="button"
+              aria-label="Đóng danh mục tài khoản"
+              onClick={() => setMobileNavOpen(false)}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-xl text-[#1F1B1A] hover:bg-[#F3EDE4]"
+            >
+              ×
+            </button>
+          </header>
+          <nav aria-label="Thông tin tài khoản trên di động" className="flex flex-col p-3">
+            {TABS.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`cursor-pointer rounded-sm px-4 py-3 text-left text-[11px] font-semibold tracking-[0.18em] uppercase transition-colors ${
+                    selected
+                      ? "bg-[#1F1B1A] text-[#FAF7F2]"
+                      : "text-[#7A6658] hover:bg-[#F3EDE4] hover:text-[#1F1B1A]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+      </EditorialDialog>
+
+      <div className="md:mt-6 md:grid md:grid-cols-[220px_1fr] md:items-start md:gap-10">
+        <div
+          role="tablist"
+          aria-orientation="vertical"
+          aria-label="Thông tin tài khoản"
+          onKeyDown={handleTabKeyDown}
+          className="hidden md:sticky md:top-24 md:flex md:flex-col md:border-r md:border-[#D4C9BC]/80 md:pr-6"
+        >
+          {TABS.map((tab, index) => {
+            const selected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(element) => {
+                  tabRefs.current[index] = element;
+                }}
+                type="button"
+                role="tab"
+                id={`account-tab-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={`account-panel-${tab.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                className={`cursor-pointer border-l-2 px-4 py-3 text-left text-[11px] font-semibold tracking-[0.18em] uppercase transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] ${
+                  selected
+                    ? "border-[#1F1B1A] bg-[#F3EDE4]/70 text-[#1F1B1A]"
+                    : "border-transparent text-[#7A6658] hover:bg-[#F3EDE4]/40 hover:text-[#1F1B1A]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="min-w-0">
 
       {activeTab === "profile" ? (
         <div
@@ -1054,6 +1121,8 @@ export default function AccountPage() {
           <LoyaltyClubSection />
         </div>
       ) : null}
+        </div>
+      </div>
 
       <OrderDetailSheet orderCode={selectedOrderCode} onClose={() => setSelectedOrderCode(null)} />
     </section>
