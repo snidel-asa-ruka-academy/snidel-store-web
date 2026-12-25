@@ -8,8 +8,9 @@ import { formatVnd } from "@/lib/format";
 export interface CheckoutSummaryProps {
   items: UnifiedCartItem[];
   subtotal: number;
-  /** Shipping fee from the created order response, when known. */
+  /** Estimated or confirmed shipping fee. */
   shippingFee?: number | null;
+  estimatedDays?: string | null;
   total?: number | null;
   /** Validated voucher preview, when a voucher has been applied. */
   voucherPreview?: VoucherPreview | null;
@@ -35,6 +36,7 @@ function SummaryBody({
   items,
   subtotal,
   shippingFee,
+  estimatedDays,
   total,
   voucherPreview,
 }: Omit<CheckoutSummaryProps, "isMobileCollapsible">) {
@@ -80,14 +82,19 @@ function SummaryBody({
           <dt className="text-[#7A6658]">Tạm tính</dt>
           <dd className="tabular-nums">{formatVnd(subtotal)}</dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-[#7A6658]">Phí vận chuyển</dt>
+        <div className="flex justify-between gap-3">
+          <dt className="text-[#7A6658]">
+            Phí vận chuyển
+            {estimatedDays ? <span className="text-xs"> ({estimatedDays})</span> : null}
+          </dt>
           <dd className="tabular-nums">
             {shippingFee == null
               ? isFreeShippingVoucher
                 ? "Miễn phí"
                 : "Tính khi đặt hàng"
-              : formatVnd(effectiveShippingFee ?? 0)}
+              : effectiveShippingFee === 0
+                ? "Miễn phí"
+                : formatVnd(effectiveShippingFee ?? 0)}
           </dd>
         </div>
         {validVoucher && discountAmount > 0 ? (
@@ -136,6 +143,7 @@ export function CheckoutSummary({
   items,
   subtotal,
   shippingFee,
+  estimatedDays,
   total,
   voucherPreview,
   isMobileCollapsible = false,
@@ -170,6 +178,7 @@ export function CheckoutSummary({
               items={items}
               subtotal={subtotal}
               shippingFee={shippingFee}
+              estimatedDays={estimatedDays}
               total={total}
               voucherPreview={voucherPreview}
             />
@@ -187,6 +196,7 @@ export function CheckoutSummary({
           items={items}
           subtotal={subtotal}
           shippingFee={shippingFee}
+          estimatedDays={estimatedDays}
           total={total}
           voucherPreview={voucherPreview}
         />

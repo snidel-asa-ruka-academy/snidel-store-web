@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, EditorialDialog, Field } from "@/components/ui";
 import {
+  aftersalesApi,
   getReturnTypeLabel,
   useCreateReturnMutation,
   type ReturnRequest,
@@ -14,6 +15,12 @@ const RETURN_TYPES: ReturnRequestType[] = ["EXCHANGE_SIZE", "RETURN_REFUND", "DE
 const SIZES = ["XS", "S", "M", "L"] as const;
 const MIN_REASON = 10;
 const MAX_EVIDENCE_URL = 500;
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const EVIDENCE_MIME_TYPES: Record<string, true> = {
+  "image/jpeg": true,
+  "image/png": true,
+  "image/webp": true,
+};
 
 function isHttpsUrl(value: string): boolean {
   if (!value) return false;
@@ -67,6 +74,9 @@ export function ReturnRequestModal({
   const [submitted, setSubmitted] = useState(false);
   const [createdRequest, setCreatedRequest] = useState<ReturnRequest | null>(null);
   const [brokenPreviewUrl, setBrokenPreviewUrl] = useState<string | null>(null);
+  const [uploadingEvidence, setUploadingEvidence] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +86,8 @@ export function ReturnRequestModal({
     setSubmitted(false);
     setCreatedRequest(null);
     setBrokenPreviewUrl(null);
+    setUploadingEvidence(false);
+    setUploadNotice(null);
   }, [open, order]);
 
   const selectedItem: OrderItem | undefined = order.items.find(
@@ -121,6 +133,38 @@ export function ReturnRequestModal({
       }
     }
     return next;
+  }
+
+  async function handleEvidenceFile(file: File | undefined) {
+    setUploadNotice(null);
+    if (!file) return;
+    if (!EVIDENCE_MIME_TYPES[file.type]) {
+      setUploadNotice("Chỉ chấp nhận ảnh JPEG, PNG hoặc WebP.");
+      return;
+    }
+    if (file.size > MAX_EVIDENCE_BYTES) {
+      setUploadNotice("Ảnh tối đa 5 MB. Vui lòng chọn ảnh nhỏ hơn.");
+      return;
+    }
+    setUploadingEvidence(true);
+    try {
+      const result = await aftersalesApi.uploadReturnEvidence(file);
+      update("evidenceImageUrl", result.imageUrl);
+    } catch (caught) {
+      if (isApiError(caught) && (caught.code === "MEDIA_UPLOAD_NOT_CONFIGURED" || caught.status === 503)) {
+        setUploadNotice(
+          "Hệ thống chưa bật lưu trữ ảnh trực tiếp. Bạn có thể dán đường dẫn ảnh HTTPS bên dưới.",
+        );
+      } else {
+        setUploadNotice(
+          isApiError(caught)
+            ? caught.detail
+            : "Không tải được ảnh lên lúc này. Vui lòng thử lại hoặc dán link ảnh HTTPS bên dưới.",
+        );
+      }
+    } finally {
+      setUploadingEvidence(false);
+    }
   }
 
   async function handleSubmit() {
@@ -312,6 +356,33 @@ export function ReturnRequestModal({
               />
             </Field>
 
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                void handleEvidenceFile(event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                loading={uploadingEvidence}
+                disabled={mutation.isPending || uploadingEvidence}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Tải ảnh bằng chứng từ máy
+              </Button>
+            </div>
+            {uploadNotice ? (
+              <p role="status" className="-mt-3 text-xs leading-relaxed text-[#5C4A3D]">
+                {uploadNotice}
+              </p>
+            ) : null}
+
             <Field
               label="Link ảnh minh chứng (https://)"
               error={errors.evidenceImageUrl}
@@ -330,12 +401,22 @@ export function ReturnRequestModal({
               />
             </Field>
             {showEvidencePreview ? (
-              <img
-                src={trimmedEvidenceUrl}
-                alt="Ảnh minh chứng"
-                onError={() => setBrokenPreviewUrl(trimmedEvidenceUrl)}
-                className="-mt-3 h-20 w-20 rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] object-cover"
-              />
+              <div className="-mt-3 flex items-center gap-2">
+                <img
+                  src={trimmedEvidenceUrl}
+                  alt="Ảnh minh chứng"
+                  onError={() => setBrokenPreviewUrl(trimmedEvidenceUrl)}
+                  className="h-20 w-20 rounded-sm border border-[#D4C9BC] bg-[#FAF7F2] object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => update("evidenceImageUrl", "")}
+                  disabled={mutation.isPending}
+                >
+                  Xóa ảnh
+                </Button>
+              </div>
             ) : null}
 
             {submitError ? (

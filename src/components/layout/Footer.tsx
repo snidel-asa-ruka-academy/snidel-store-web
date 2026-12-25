@@ -32,6 +32,7 @@ const FOOTER_COLUMNS: {
       { label: "Giao hàng & thanh toán", to: "/policies/shipping" },
       { label: "Quyền riêng tư", to: "/policies/privacy" },
       { label: "Câu hỏi thường gặp", to: "/faq" },
+      { label: "Liên hệ", to: "/contact" },
     ],
   },
   {

@@ -196,6 +196,8 @@ export interface PlaceOrderRequest {
   paymentMethod: PaymentMethod;
   note?: string | null;
   voucherCode?: string | null;
+  shippingMethod?: "STANDARD" | "EXPRESS";
+  shippingProvince?: string;
 }
 
 export interface GuestOrderItemInput {
@@ -212,6 +214,8 @@ export interface PlaceGuestOrderRequest {
   paymentMethod: PaymentMethod;
   note?: string | null;
   voucherCode?: string | null;
+  shippingMethod?: "STANDARD" | "EXPRESS";
+  shippingProvince?: string;
   items: GuestOrderItemInput[];
 }
 

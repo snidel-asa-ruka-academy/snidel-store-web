@@ -1,4 +1,12 @@
 export { orderApi } from "./orderApi";
+export {
+  FREE_SHIPPING_THRESHOLD,
+  estimateShippingFee,
+  isInnerCityProvince,
+  type ShippingMethodCode,
+  type ShippingQuote,
+  type ShippingZone,
+} from "./shippingFee";
 export { submitSepayCheckoutForm } from "./sepayRedirect";
 export {
   getOrderStatusMeta,

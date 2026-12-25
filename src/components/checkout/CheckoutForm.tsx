@@ -5,13 +5,11 @@ import { useAuthStore } from "@/features/auth/authStore";
 import { useAddressesQuery } from "@/features/auth/useAuthQueries";
 import { useCart, useCartDrawerStore } from "@/features/cart";
 import {
+  estimateShippingFee,
   usePlaceGuestOrderMutation,
   usePlaceOrderMutation,
-} from "@/features/orders/useOrderQueries";
-import {
-  estimateShippingFee,
-  useVoucherPreviewQuery,
-} from "@/features/voucher";
+} from "@/features/orders";
+import { useVoucherPreviewQuery } from "@/features/voucher";
 import { formatVnd } from "@/lib/format";
 import { generateIdempotencyKey } from "@/lib/idempotency";
 import type {
@@ -144,11 +142,12 @@ export function CheckoutForm() {
   const [voucherSubmitError, setVoucherSubmitError] = useState<string | null>(null);
   const formId = useId().replace(/:/g, "");
 
-  const estimatedShippingFee = estimateShippingFee(cart.subtotal);
+  const shippingMethodCode = shippingMethod === "express" ? "EXPRESS" : "STANDARD";
+  const shippingQuote = estimateShippingFee(cart.subtotal, values.province, shippingMethodCode);
   const voucherPreviewQuery = useVoucherPreviewQuery(
     appliedVoucherCode,
     cart.subtotal,
-    estimatedShippingFee,
+    shippingQuote.shippingFee,
   );
   const appliedVoucherPreview =
     appliedVoucherCode && voucherPreviewQuery.data?.valid ? voucherPreviewQuery.data : null;
@@ -264,15 +263,15 @@ export function CheckoutForm() {
 
     const shippingAddress = buildShippingAddress(values);
     const note = values.note.trim() || null;
-    // Shipping method is captured in UI state. The current API contract
-    // computes the fee server-side from the address, so we surface the
-    // choice in the note for transparency until the backend exposes it.
     const noteWithShipping = [
-      shippingMethod === "express" ? "Vận chuyển nhanh (1–2 ngày)" : "Vận chuyển tiết kiệm (3–5 ngày)",
+      shippingMethod === "express"
+        ? `Vận chuyển nhanh (${shippingQuote.estimatedDays})`
+        : `Vận chuyển tiết kiệm (${shippingQuote.estimatedDays})`,
       note,
     ]
       .filter(Boolean)
       .join(" · ");
+    const shippingProvince = values.province.trim();
 
     setIsSubmitting(true);
     try {
@@ -291,6 +290,8 @@ export function CheckoutForm() {
             paymentMethod,
             note: noteWithShipping,
             voucherCode,
+            shippingMethod: shippingMethodCode,
+            shippingProvince,
             items: cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
           },
         });
@@ -317,6 +318,8 @@ export function CheckoutForm() {
                 paymentMethod,
                 note: noteWithShipping,
                 voucherCode,
+                shippingMethod: shippingMethodCode,
+                shippingProvince,
               }
             : {
                 recipientName: values.recipientName.trim(),
@@ -325,6 +328,8 @@ export function CheckoutForm() {
                 paymentMethod,
                 note: noteWithShipping,
                 voucherCode,
+                shippingMethod: shippingMethodCode,
+                shippingProvince,
               },
         });
         setIdempotencyKey(generateIdempotencyKey());
@@ -405,6 +410,8 @@ export function CheckoutForm() {
         <CheckoutSummary
           items={cart.items}
           subtotal={cart.subtotal}
+          shippingFee={shippingQuote.shippingFee}
+          estimatedDays={shippingQuote.estimatedDays}
           voucherPreview={appliedVoucherPreview}
           isMobileCollapsible
         />
@@ -617,6 +624,8 @@ export function CheckoutForm() {
           <CheckoutSummary
             items={cart.items}
             subtotal={cart.subtotal}
+            shippingFee={shippingQuote.shippingFee}
+            estimatedDays={shippingQuote.estimatedDays}
             voucherPreview={appliedVoucherPreview}
           />
           <Button

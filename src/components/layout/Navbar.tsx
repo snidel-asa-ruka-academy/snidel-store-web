@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
-import { Menu, Search, User, X } from "lucide-react";
+import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { EditionSwitcher } from "./EditionSwitcher";
 import { NotificationBell } from "./NotificationBell";
 import { SearchOverlay } from "./SearchOverlay";
@@ -76,11 +76,11 @@ export function Navbar() {
       <header
         className={`edition-navbar fixed top-0 right-0 left-0 z-50 border-b transition-[background-color,border-color,padding] duration-300 ${
           scrolled
-            ? "border-[#D4C9BC]/70 bg-[#FAF7F2]/90 px-5 py-3 backdrop-blur-xl md:px-10 lg:px-14"
-            : "border-transparent bg-transparent px-5 py-5 md:px-10 md:py-6 lg:px-14"
+            ? "border-[#D4C9BC]/70 bg-[#FAF7F2]/90 px-3 py-3 backdrop-blur-xl sm:px-5 md:px-10 lg:px-14"
+            : "border-transparent bg-transparent px-3 py-5 sm:px-5 md:px-10 md:py-6 lg:px-14"
         } text-[#1F1B1A]`}
       >
-        <div className="relative flex items-center justify-between gap-4">
+        <div className="relative flex items-center justify-between gap-2 sm:gap-4">
           {/* Left nav (desktop) */}
           <nav aria-label="Điều hướng chính" className="hidden min-w-0 flex-1 items-center gap-6 lg:flex xl:gap-8">
             <ul className="flex items-center gap-6 xl:gap-7">
@@ -104,7 +104,7 @@ export function Navbar() {
           </nav>
 
           {/* Mobile left: search */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
             <button
               ref={(el) => {
                 searchTriggerRef.current = el;
@@ -122,13 +122,13 @@ export function Navbar() {
           <Link
             to="/"
             aria-label="SNIDEL × ASA & RUKA — Trang chủ"
-            className="shrink-0 whitespace-nowrap font-display text-2xl font-medium tracking-[0.12em] uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current xl:text-[1.65rem]"
+            className="shrink-0 font-display text-[15px] font-medium tracking-[0.07em] whitespace-nowrap uppercase transition-opacity hover:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current sm:text-xl sm:tracking-[0.12em] xl:text-[1.65rem]"
           >
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
           </Link>
 
           {/* Right actions */}
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2 lg:min-w-0 lg:flex-1">
             <button
               ref={(el) => {
                 if (window.innerWidth >= 1024) searchTriggerRef.current = el;
@@ -142,13 +142,17 @@ export function Navbar() {
               <span className="hidden xl:inline">Tìm kiếm</span>
             </button>
 
-            {profile && <NotificationBell />}
+            {profile && (
+              <span className="hidden shrink-0 sm:inline-flex">
+                <NotificationBell />
+              </span>
+            )}
 
             <button
               type="button"
               onClick={handleAccountClick}
               aria-label={profile ? `Tài khoản ${profile.fullName}` : "Đăng nhập"}
-              className="hidden cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:inline-flex"
+              className="hidden shrink-0 cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] whitespace-nowrap uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:inline-flex"
             >
               <User className="h-4 w-4" aria-hidden="true" />
               <span className="hidden xl:inline">{profile ? "Tài khoản" : "Đăng nhập"}</span>
@@ -158,9 +162,20 @@ export function Navbar() {
               type="button"
               onClick={openCart}
               aria-label={`Mở giỏ hàng, ${cartCount} sản phẩm`}
-              className="cursor-pointer rounded-full px-2 py-2 text-[11px] font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full p-2 text-[11px] font-medium tracking-[0.18em] whitespace-nowrap uppercase transition-opacity hover:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             >
-              Giỏ hàng ({cartCount})
+              <ShoppingBag className="h-5 w-5 md:hidden" aria-hidden="true" />
+              {cartCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#9E5A69] px-1 text-[9px] font-semibold text-[#FAF7F2] md:hidden"
+                >
+                  {cartCount > 9 ? "9+" : cartCount}
+                </span>
+              )}
+              <span className="hidden shrink-0 whitespace-nowrap md:inline">
+                Giỏ hàng ({cartCount})
+              </span>
             </button>
 
             <button
@@ -171,7 +186,7 @@ export function Navbar() {
               aria-label="Mở menu điều hướng"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen(true)}
-              className="cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] lg:hidden"
+              className="shrink-0 cursor-pointer rounded-full p-2 transition-colors hover:bg-[#F3EDE4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A] lg:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>

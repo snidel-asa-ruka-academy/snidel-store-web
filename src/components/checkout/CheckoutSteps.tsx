@@ -81,12 +81,12 @@ export function ShippingOptions({ value, onChange }: ShippingOptionsProps) {
     {
       id: "standard",
       title: "Tiết kiệm",
-      description: "3–5 ngày làm việc · Giao tiêu chuẩn toàn quốc",
+      description: "Nội thành 25.000₫ / Ngoại tỉnh 35.000₫ · Freeship từ 2.000.000₫",
     },
     {
       id: "express",
       title: "Nhanh",
-      description: "1–2 ngày làm việc · Ưu tiên xử lý và giao nhanh",
+      description: "Hỏa tốc 55.000₫ (1–2 ngày)",
     },
   ];
 
@@ -126,8 +126,7 @@ export function ShippingOptions({ value, onChange }: ShippingOptionsProps) {
         })}
       </div>
       <p className="mt-2.5 text-xs text-[#7A6658]">
-        Phí vận chuyển chính xác sẽ được máy chủ tính khi tạo đơn và hiển thị ở trang xác nhận đơn
-        hàng.
+        Phí vận chuyển ước tính theo tỉnh/thành phố và được xác nhận khi tạo đơn.
       </p>
     </fieldset>
   );

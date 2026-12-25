@@ -44,6 +44,11 @@ interface Notice {
 }
 
 interface TryOnResponse {
+  status?: "GENERATED" | "FALLBACK_EDITORIAL" | string;
+  resultImageDataUrl?: string | null;
+  stylingCaption?: string | null;
+  productName?: string | null;
+  editionCode?: string | null;
   resultImageUrl?: string | null;
   imageUrl?: string | null;
   imageBase64?: string | null;
@@ -66,6 +71,12 @@ function formatFileSize(bytes: number): string {
 
 function extractTryOnImage(response: TryOnResponse | null | undefined): string | null {
   if (!response) return null;
+  if (
+    typeof response.resultImageDataUrl === "string" &&
+    response.resultImageDataUrl.trim()
+  ) {
+    return response.resultImageDataUrl.trim();
+  }
   if (typeof response.resultImageUrl === "string" && response.resultImageUrl.trim()) {
     return response.resultImageUrl.trim();
   }
@@ -439,6 +450,7 @@ export default function TryOnStudioPage() {
   const [phase, setPhase] = useState<TryOnPhase>("idle");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [tryOnImageUrl, setTryOnImageUrl] = useState<string | null>(null);
+  const [stylingCaption, setStylingCaption] = useState<string | null>(null);
   const [coverReady, setCoverReady] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -541,6 +553,7 @@ export default function TryOnStudioPage() {
     setFileError(null);
     setNotice(null);
     setTryOnImageUrl(null);
+    setStylingCaption(null);
     setPhase("idle");
     setPersonFile(file);
   }
@@ -549,6 +562,7 @@ export default function TryOnStudioPage() {
     setSelectedSlug(slug);
     setNotice(null);
     setTryOnImageUrl(null);
+    setStylingCaption(null);
     setPhase("idle");
   }
 
@@ -557,6 +571,7 @@ export default function TryOnStudioPage() {
     setPhase("submitting");
     setNotice(null);
     setTryOnImageUrl(null);
+    setStylingCaption(null);
     const edition = resolveEdition(selectedProduct);
     const formData = new FormData();
     formData.append("personImage", personFile);
@@ -567,8 +582,13 @@ export default function TryOnStudioPage() {
         skipAuth: true,
       });
       const resultUrl = extractTryOnImage(response);
+      const caption =
+        typeof response.stylingCaption === "string" && response.stylingCaption.trim()
+          ? response.stylingCaption.trim()
+          : null;
       if (resultUrl) {
         setTryOnImageUrl(resultUrl);
+        setStylingCaption(caption);
         setPhase("done");
         showToast({ kind: "success", title: "Đã tạo ảnh thử đồ AI" });
       } else {
@@ -577,6 +597,7 @@ export default function TryOnStudioPage() {
           kind: "info",
           title: "Phòng thử đồ AI chưa trả về ảnh kết quả",
           message:
+            caption ??
             "Hệ thống đã nhận yêu cầu nhưng chưa có ảnh thử đồ. Bạn vẫn có thể tạo Bìa tạp chí cá nhân bên dưới với ảnh và sản phẩm đã chọn.",
         });
       }
@@ -840,7 +861,12 @@ export default function TryOnStudioPage() {
                     className="aspect-[3/4] w-full object-cover"
                   />
                   <figcaption className="border-t border-[#D4C9BC]/70 bg-[#FAF7F2] px-4 py-2.5 text-xs text-[#7A6658]">
-                    Kết quả thử đồ AI · {selectedProduct?.name}
+                    <p>Kết quả thử đồ AI · {selectedProduct?.name}</p>
+                    {stylingCaption ? (
+                      <p className="mt-1 font-display text-sm leading-relaxed text-[#1F1B1A] italic">
+                        {stylingCaption}
+                      </p>
+                    ) : null}
                   </figcaption>
                 </figure>
               ) : null}

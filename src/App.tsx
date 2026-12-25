@@ -26,6 +26,7 @@ const TryOnStudioPage = lazy(() => import("@/pages/TryOnStudioPage"));
 const SizeGuidePage = lazy(() => import("@/pages/SizeGuidePage"));
 const PolicyPage = lazy(() => import("@/pages/PolicyPage"));
 const FaqPage = lazy(() => import("@/pages/FaqPage"));
+const ContactPage = lazy(() => import("@/pages/ContactPage"));
 const FitCheckPage = lazy(() => import("@/pages/FitCheckPage"));
 const GiftCardPage = lazy(() => import("@/pages/GiftCardPage"));
 
@@ -158,6 +159,14 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <FaqPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <ContactPage />
               </Suspense>
             }
           />
