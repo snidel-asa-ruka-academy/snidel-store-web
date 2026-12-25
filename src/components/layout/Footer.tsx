@@ -58,8 +58,8 @@ export function Footer() {
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA
           </p>
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#7A6658]">
-            Cửa hàng trực tuyến của chiến dịch SNIDEL × BABYMONSTER. Editorial, thanh lịch và
-            trung thực với từng đường kim mũi chỉ.
+            Bản demo storefront học tập / portfolio lấy cảm hứng editorial từ SNIDEL × ASA &amp; RUKA.
+            Không phải cửa hàng chính thức và không nhận thanh toán thật.
           </p>
         </div>
 
@@ -97,9 +97,15 @@ export function Footer() {
       </div>
 
       <div className="border-t border-[#D4C9BC]/70">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-6 py-5 text-[11px] tracking-[0.14em] text-[#7A6658] uppercase md:px-10 lg:px-14">
-          <span>© 2026 SNIDEL × ASA &amp; RUKA</span>
-          <span>Tokyo Atelier · AW26</span>
+        <div className="mx-auto w-full max-w-7xl px-6 py-5 md:px-10 lg:px-14">
+          <p className="max-w-3xl text-[11px] leading-relaxed tracking-[0.04em] text-[#7A6658]/90">
+            Dự án học tập phi thương mại — không liên kết hoặc được bảo trợ bởi SNIDEL / Mash Style
+            Lab. Dữ liệu và hình ảnh chỉ phục vụ mục đích demo kỹ thuật.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] tracking-[0.14em] text-[#7A6658] uppercase">
+            <span>© 2026 SNIDEL × ASA &amp; RUKA</span>
+            <span>Tokyo Atelier · AW26</span>
+          </div>
         </div>
       </div>
     </footer>
