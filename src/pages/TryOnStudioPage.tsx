@@ -13,10 +13,10 @@ import { Badge, Button, StateView } from "@/components/ui";
 import { resolveProductImage, useProductsQuery } from "@/features/catalog";
 import {
   buildPassportUrl,
-  buildQrMatrix,
   resolveEdition,
   type EditionMeta,
 } from "@/features/passport/passportMeta";
+import { encodeQrMatrix } from "@/features/passport/qrEncoder";
 import { apiClient } from "@/lib/apiClient";
 import { formatVnd } from "@/lib/format";
 import { showToast } from "@/lib/toastStore";
@@ -201,22 +201,19 @@ function drawQrOnCanvas(
   y: number,
   size: number,
 ) {
-  const matrix = buildQrMatrix(value, 25);
+  const matrix = encodeQrMatrix(value);
+  // 4-module quiet zone keeps the code scannable on the printed cover.
+  const total = matrix.length + 8;
+  const cell = size / total;
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(x, y, size, size);
-  ctx.strokeStyle = COVER_GREIGE;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(x + 0.75, y + 0.75, size - 1.5, size - 1.5);
-  const padding = 8;
-  const inner = size - padding * 2;
-  const cell = inner / matrix.length;
   ctx.fillStyle = COVER_CHARCOAL;
   matrix.forEach((row, rowIndex) => {
     row.forEach((on, colIndex) => {
       if (!on) return;
       ctx.fillRect(
-        x + padding + colIndex * cell,
-        y + padding + rowIndex * cell,
+        x + (colIndex + 4) * cell,
+        y + (rowIndex + 4) * cell,
         cell + 0.25,
         cell + 0.25,
       );

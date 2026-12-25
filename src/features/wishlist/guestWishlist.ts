@@ -36,6 +36,7 @@ function writeStored(items: WishlistItem[]): void {
 interface GuestWishlistState {
   items: WishlistItem[];
   toggle: (item: WishlistItem) => void;
+  clear: () => void;
 }
 
 export const useGuestWishlistStore = create<GuestWishlistState>((set, get) => ({
@@ -47,5 +48,9 @@ export const useGuestWishlistStore = create<GuestWishlistState>((set, get) => ({
       : [item, ...current];
     writeStored(items);
     set({ items });
+  },
+  clear: () => {
+    writeStored([]);
+    set({ items: [] });
   },
 }));

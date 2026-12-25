@@ -6,6 +6,7 @@ import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColum
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
 import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
+import { RecentlyViewedStrip } from "@/components/product/RecentlyViewedStrip";
 import { ClosetMatchCard } from "@/components/product/ClosetMatchCard";
 import { SizeTwinCard } from "@/components/product/SizeTwinCard";
 import {
@@ -433,6 +434,8 @@ export default function ProductDetailPage() {
       <ClosetMatchCard productSlug={product.slug} />
 
       <ProductReviewsSection slug={product.slug} />
+
+      <RecentlyViewedStrip currentSlug={product.slug} />
 
       {/* Mobile sticky bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#D4C9BC] bg-[#FAF7F2]/95 px-4 py-3 backdrop-blur-sm lg:hidden">

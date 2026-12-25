@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/auth/authStore";
 import { showToast } from "@/lib/toastStore";
@@ -30,9 +30,36 @@ function snapshot(product: WishlistProductInput): WishlistItem {
 export function useWishlist() {
   const profile = useAuthStore((s) => s.profile);
   const isGuest = !profile;
+  const memberUid = profile ? (profile.firebaseUid || String(profile.id)) : null;
   const qc = useQueryClient();
   const guestItems = useGuestWishlistStore((s) => s.items);
   const guestToggle = useGuestWishlistStore((s) => s.toggle);
+  const mergedUidRef = useRef<string | null>(null);
+
+  // Merge guest wishlist into the member account once per sign-in session.
+  useEffect(() => {
+    if (!memberUid) {
+      mergedUidRef.current = null;
+      return;
+    }
+    if (mergedUidRef.current === memberUid) return;
+    mergedUidRef.current = memberUid;
+
+    const pending = [...useGuestWishlistStore.getState().items];
+    if (pending.length === 0) return;
+
+    void (async () => {
+      for (const item of pending) {
+        try {
+          await addToWishlist(item.productId);
+        } catch {
+          // Keep merging remaining items even if one product is unavailable.
+        }
+      }
+      useGuestWishlistStore.getState().clear();
+      await qc.invalidateQueries({ queryKey: WISHLIST_QUERY_KEY });
+    })();
+  }, [memberUid, qc]);
 
   const query = useQuery({
     queryKey: WISHLIST_QUERY_KEY,
@@ -47,7 +74,6 @@ export function useWishlist() {
     [items],
   );
 
-  // ponytail: guest items are not merged into the account on sign-in; add merge when the product asks.
   const toggleWishlist = useCallback(
     async (product: WishlistProductInput) => {
       if (isGuest) {

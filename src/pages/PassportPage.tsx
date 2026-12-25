@@ -12,10 +12,9 @@ import {
 import { Badge, Button, StateView } from "@/components/ui";
 import { getCareGuide } from "@/features/aftersales";
 import { resolveProductGallery, resolveProductImage, useProductDetailQuery } from "@/features/catalog";
+import { QrCodeSvg } from "@/features/passport/QrCodeSvg";
 import {
   buildPassportUrl,
-  buildQrMatrix,
-  buildQrPath,
   copyToClipboard,
   resolveEdition,
 } from "@/features/passport/passportMeta";
@@ -28,8 +27,6 @@ const primaryLinkClass =
 
 const secondaryLinkClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#1F1B1A] px-5 py-2.5 text-sm font-semibold tracking-[0.08em] text-[#1F1B1A] uppercase transition-colors duration-200 hover:bg-[#1F1B1A] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]";
-
-const QR_SIZE = 25;
 
 export default function PassportPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -142,9 +139,6 @@ export default function PassportPage() {
     activePhoto?.src ??
     resolveProductImage(product.slug, product.images[0]?.imageUrl, edition.code);
   const photoAlt = activePhoto?.altText || product.name;
-  const qrMatrix = buildQrMatrix(passportUrl, QR_SIZE);
-  const qrPath = buildQrPath(qrMatrix);
-
   const passportRows = [
     { label: "Edition", value: edition.shortLabel },
     { label: "Danh mục", value: product.category.name },
@@ -273,15 +267,11 @@ export default function PassportPage() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-center gap-1.5">
-                  <svg
-                    viewBox={`0 0 ${QR_SIZE} ${QR_SIZE}`}
-                    role="img"
-                    aria-label={`Mã QR minh hoạ hộ chiếu sản phẩm ${product.slug}`}
-                    className="h-20 w-20 rounded-sm border border-[#D4C9BC]/70 bg-white p-1"
-                  >
-                    <rect width={QR_SIZE} height={QR_SIZE} fill="#FFFFFF" />
-                    <path d={qrPath} fill="#1F1B1A" />
-                  </svg>
+                  <QrCodeSvg
+                    value={passportUrl}
+                    title={`Mã QR hộ chiếu sản phẩm ${product.slug}`}
+                    className="h-20 w-20 rounded-sm border border-[#D4C9BC]/70 bg-white p-1 text-[#1F1B1A]"
+                  />
                   <span className="text-[9px] font-semibold tracking-[0.16em] text-[#7A6658] uppercase">
                     Passport QR
                   </span>
