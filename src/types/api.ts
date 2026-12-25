@@ -296,6 +296,13 @@ export interface PlaceOrderResponse {
   payment: PaymentSession;
 }
 
+export interface UpdateShippingAddressRequest {
+  recipientName: string;
+  recipientPhone: string;
+  shippingAddress: string;
+  note?: string | null;
+}
+
 export interface CancelOrderRequest {
   reason?: string | null;
 }

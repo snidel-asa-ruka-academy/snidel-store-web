@@ -1,5 +1,9 @@
 import { apiClient } from "@/lib/apiClient";
-import type { CreateLookbookRequest, LookbookResponse } from "./types";
+import type {
+  CreateLookbookRequest,
+  LookbookReferralResponse,
+  LookbookResponse,
+} from "./types";
 
 export function fetchSharedLookbook(shareSlug: string): Promise<LookbookResponse> {
   return apiClient.get<LookbookResponse>(
@@ -25,6 +29,8 @@ export interface RecordLookbookReferralRequest {
   orderCode: string;
 }
 
-export function recordLookbookReferral(payload: RecordLookbookReferralRequest): Promise<void> {
-  return apiClient.post<void>("/api/v1/lookbooks/referrals", payload);
+export function recordLookbookReferral(
+  payload: RecordLookbookReferralRequest,
+): Promise<LookbookReferralResponse> {
+  return apiClient.post<LookbookReferralResponse>("/api/v1/lookbooks/referrals", payload);
 }

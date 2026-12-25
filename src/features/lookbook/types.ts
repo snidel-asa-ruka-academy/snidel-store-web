@@ -27,6 +27,15 @@ export interface LookbookResponse {
   createdAt: string;
 }
 
+export interface LookbookReferralResponse {
+  id: number;
+  shareSlug: string;
+  orderCode: string;
+  status: string;
+  rewardVoucherCode: string | null;
+  createdAt: string;
+}
+
 export interface CreateLookbookRequest {
   title: string;
   description?: string | null;

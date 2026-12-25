@@ -14,6 +14,9 @@ export interface ReturnRequest {
   reason: string;
   contactEmail?: string | null;
   contactPhone?: string | null;
+  evidenceImageUrl?: string | null;
+  requestedSizeInStock?: boolean | null;
+  requestedSizeStockCount?: number | null;
   status: ReturnRequestStatus;
   adminNote?: string | null;
   createdAt: string;
@@ -30,4 +33,7 @@ export interface CreateReturnPayload {
   reason: string;
   contactEmail?: string;
   contactPhone?: string;
+  evidenceImageUrl?: string | null;
+  requestedSizeInStock?: boolean | null;
+  requestedSizeStockCount?: number | null;
 }

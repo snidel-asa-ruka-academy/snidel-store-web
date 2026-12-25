@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Badge, Button, EditorialDialog, Field } from "@/components/ui";
+import { Badge, Button, EditorialDialog, Field, Input } from "@/components/ui";
 import {
   getOrderStatusMeta,
   getPaymentStatusMeta,
   useCancelOrderMutation,
   useOrderDetailQuery,
+  useUpdateShippingAddressMutation,
 } from "@/features/orders";
 import {
   getReturnStatusMeta,
@@ -28,16 +29,37 @@ function canCancel(order: Order | undefined): boolean {
   return Boolean(order && (order.status === "PENDING" || order.status === "CONFIRMED"));
 }
 
+function canChangeShippingAddress(order: Order | undefined): boolean {
+  if (!order) return false;
+  if (order.status !== "PENDING" && order.status !== "CONFIRMED") return false;
+  const shipments = order.shipments ?? [];
+  const hasActiveShipment = shipments.some(
+    (s) => s.status === "IN_TRANSIT" || s.status === "DELIVERED",
+  );
+  return !hasActiveShipment;
+}
+
 export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) {
   const open = Boolean(orderCode);
   const detailQuery = useOrderDetailQuery(orderCode ?? undefined, open);
   const returnsQuery = useOrderReturnsQuery(orderCode ?? undefined, undefined, open);
   const returns = returnsQuery.data ?? [];
   const cancelMutation = useCancelOrderMutation();
+  const updateAddressMutation = useUpdateShippingAddressMutation();
   const [returnModalOpen, setReturnModalOpen] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [addressForm, setAddressForm] = useState({
+    recipientName: "",
+    recipientPhone: "",
+    shippingAddress: "",
+    note: "",
+  });
+  const [addressErrors, setAddressErrors] = useState<Record<string, string>>({});
+  const [addressSuccess, setAddressSuccess] = useState(false);
+  const [addressSubmitError, setAddressSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) {
@@ -45,8 +67,18 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
       setConfirmingCancel(false);
       setCancelReason("");
       setCancelError(null);
+      setShowAddressForm(false);
+      setAddressSuccess(false);
+      setAddressSubmitError(null);
+    } else if (order) {
+      setAddressForm({
+        recipientName: order.recipientName,
+        recipientPhone: order.recipientPhone,
+        shippingAddress: order.shippingAddress,
+        note: order.note ?? "",
+      });
     }
-  }, [open, orderCode]);
+  }, [open, orderCode, order]);
 
   const order = detailQuery.data;
   const statusMeta = order ? getOrderStatusMeta(order.status) : null;
@@ -72,6 +104,42 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
         isApiError(caught)
           ? caught.detail
           : "Không hủy được đơn hàng lúc này. Vui lòng thử lại.",
+      );
+    }
+  }
+
+  async function handleUpdateAddress() {
+    if (!order) return;
+    const errors: Record<string, string> = {};
+    if (!addressForm.recipientName.trim()) {
+      errors.recipientName = "Vui lòng nhập tên người nhận.";
+    }
+    if (!addressForm.recipientPhone.trim()) {
+      errors.recipientPhone = "Vui lòng nhập số điện thoại.";
+    }
+    if (!addressForm.shippingAddress.trim()) {
+      errors.shippingAddress = "Vui lòng nhập địa chỉ giao hàng.";
+    }
+    setAddressErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setAddressSubmitError(null);
+    try {
+      await updateAddressMutation.mutateAsync({
+        orderCode: order.orderCode,
+        payload: {
+          recipientName: addressForm.recipientName.trim(),
+          recipientPhone: addressForm.recipientPhone.trim(),
+          shippingAddress: addressForm.shippingAddress.trim(),
+          note: addressForm.note.trim() || null,
+        },
+      });
+      setAddressSuccess(true);
+      setShowAddressForm(false);
+      setTimeout(() => setAddressSuccess(false), 3000);
+    } catch (caught) {
+      setAddressSubmitError(
+        isApiError(caught) ? caught.detail : "Không cập nhật được địa chỉ lúc này.",
       );
     }
   }
@@ -132,6 +200,91 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
                   <dd className="mt-1 leading-relaxed text-[#1F1B1A]">{order.shippingAddress}</dd>
                 </div>
               </dl>
+
+              {addressSuccess ? (
+                <p className="text-sm text-[#2E7D32]">Địa chỉ đã được cập nhật.</p>
+              ) : null}
+
+              {canChangeShippingAddress(order) && !showAddressForm ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddressForm(true)}
+                  className="mt-2 text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+                >
+                  Đổi địa chỉ nhận hàng
+                </button>
+              ) : null}
+
+              {showAddressForm ? (
+                <div className="mt-4 flex flex-col gap-4 border border-[#D4C9BC] bg-white p-4">
+                  <p className="text-sm font-medium text-[#1F1B1A]">Cập nhật địa chỉ nhận hàng</p>
+                  <Field label="Tên người nhận" required error={addressErrors.recipientName}>
+                    <Input
+                      value={addressForm.recipientName}
+                      onChange={(e) => setAddressForm((p) => ({ ...p, recipientName: e.target.value }))}
+                      disabled={updateAddressMutation.isPending}
+                    />
+                  </Field>
+                  <Field label="Số điện thoại" required error={addressErrors.recipientPhone}>
+                    <Input
+                      type="tel"
+                      inputMode="tel"
+                      value={addressForm.recipientPhone}
+                      onChange={(e) => setAddressForm((p) => ({ ...p, recipientPhone: e.target.value }))}
+                      disabled={updateAddressMutation.isPending}
+                    />
+                  </Field>
+                  <Field label="Địa chỉ giao hàng" required error={addressErrors.shippingAddress}>
+                    <Input
+                      value={addressForm.shippingAddress}
+                      onChange={(e) => setAddressForm((p) => ({ ...p, shippingAddress: e.target.value }))}
+                      disabled={updateAddressMutation.isPending}
+                    />
+                  </Field>
+                  <Field label="Ghi chú (không bắt buộc)">
+                    <Input
+                      value={addressForm.note}
+                      onChange={(e) => setAddressForm((p) => ({ ...p, note: e.target.value }))}
+                      disabled={updateAddressMutation.isPending}
+                    />
+                  </Field>
+                  {addressSubmitError ? (
+                    <p role="alert" className="text-sm text-[#9F2D37]">
+                      {addressSubmitError}
+                    </p>
+                  ) : null}
+                  <div className="flex gap-3">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setShowAddressForm(false);
+                        setAddressErrors({});
+                        setAddressSubmitError(null);
+                        if (order) {
+                          setAddressForm({
+                            recipientName: order.recipientName,
+                            recipientPhone: order.recipientPhone,
+                            shippingAddress: order.shippingAddress,
+                            note: order.note ?? "",
+                          });
+                        }
+                      }}
+                      disabled={updateAddressMutation.isPending}
+                    >
+                      Hủy
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={updateAddressMutation.isPending}
+                      onClick={handleUpdateAddress}
+                    >
+                      Lưu
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
 
               {returns.length > 0 ? (
                 <section aria-label="Yêu cầu đổi trả">
