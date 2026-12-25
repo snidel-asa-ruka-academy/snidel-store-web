@@ -30,6 +30,8 @@ const FaqPage = lazy(() => import("@/pages/FaqPage"));
 const ContactPage = lazy(() => import("@/pages/ContactPage"));
 const FitCheckPage = lazy(() => import("@/pages/FitCheckPage"));
 const GiftCardPage = lazy(() => import("@/pages/GiftCardPage"));
+const CommunityPage = lazy(() => import("@/pages/CommunityPage"));
+const StylingAppointmentPage = lazy(() => import("@/pages/StylingAppointmentPage"));
 
 function RouteFallback() {
   return (
@@ -64,6 +66,22 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <LookbookPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/community"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <CommunityPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/styling"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <StylingAppointmentPage />
               </Suspense>
             }
           />
