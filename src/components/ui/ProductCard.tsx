@@ -39,12 +39,14 @@ export const ProductCard = memo(function ProductCard({
     product.primaryImageUrl,
     product.editionCode,
     "model",
+    product.secondaryImageUrl,
   );
   const productSrc = resolveProductModeImage(
     product.slug,
     product.primaryImageUrl,
     product.editionCode,
     "product",
+    product.secondaryImageUrl,
   );
   const activeSrc = viewMode === "model" ? modelSrc : productSrc;
   const hoverSrc = viewMode === "model" ? productSrc : modelSrc;

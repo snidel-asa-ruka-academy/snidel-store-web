@@ -137,6 +137,7 @@ export interface ProductSummary {
   editLabel?: string | null;
   basePrice: number;
   primaryImageUrl?: string | null;
+  secondaryImageUrl?: string | null;
   inStock: boolean;
   totalStock?: number;
   status: CatalogStatus;

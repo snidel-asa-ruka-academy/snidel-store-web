@@ -85,11 +85,17 @@ export const PRODUCT_IMAGE_BY_SLUG: Record<string, string> = {
   "long-shoulder-bag-mocha": "/images/snidel-1201/product-only/SWGB265625_c_058_L.jpg",
 };
 
-export function resolveProductModeImage(slug: string, primaryImageUrl: string | null | undefined, editionCode: string | null | undefined, mode: ProductImageMode): string {
+export function resolveProductModeImage(
+  slug: string,
+  primaryImageUrl: string | null | undefined,
+  editionCode: string | null | undefined,
+  mode: ProductImageMode,
+  secondaryImageUrl?: string | null,
+): string {
   if (mode === "model") {
     return MODEL_IMAGE_BY_SLUG[slug] ?? resolveProductImage(slug, primaryImageUrl, editionCode);
   }
-  return PRODUCT_IMAGE_BY_SLUG[slug] ?? resolveProductImage(slug, primaryImageUrl, editionCode);
+  return PRODUCT_IMAGE_BY_SLUG[slug] ?? resolveProductImage(slug, secondaryImageUrl ?? primaryImageUrl, editionCode);
 }
 
 export function isPlaceholderImageUrl(url?: string | null): boolean {
