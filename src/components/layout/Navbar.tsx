@@ -16,6 +16,7 @@ const NAV_LINKS = [
   { label: "Lookbook", to: "/lookbook" },
   { label: "Thử đồ AI", to: "/try-on" },
   { label: "Tra cứu đơn", to: "/lookup" },
+  { label: "Hỏi bạn thân", to: "/fit-check" },
 ] as const;
 
 export function Navbar() {

@@ -26,6 +26,8 @@ const TryOnStudioPage = lazy(() => import("@/pages/TryOnStudioPage"));
 const SizeGuidePage = lazy(() => import("@/pages/SizeGuidePage"));
 const PolicyPage = lazy(() => import("@/pages/PolicyPage"));
 const FaqPage = lazy(() => import("@/pages/FaqPage"));
+const FitCheckPage = lazy(() => import("@/pages/FitCheckPage"));
+const GiftCardPage = lazy(() => import("@/pages/GiftCardPage"));
 
 function RouteFallback() {
   return (
@@ -156,6 +158,30 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <FaqPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/fit-check"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <FitCheckPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/fit-check/:roomCode"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <FitCheckPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/gift/:token"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <GiftCardPage />
               </Suspense>
             }
           />
