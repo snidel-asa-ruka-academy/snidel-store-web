@@ -1,3 +1,5 @@
+"use client";
+
 const ALLOWED_SEPAY_HOSTNAMES = new Set(["pay.sepay.vn", "pay-sandbox.sepay.vn"]);
 
 function assertValidSepayCheckoutUrl(checkoutUrl: string): string | null {

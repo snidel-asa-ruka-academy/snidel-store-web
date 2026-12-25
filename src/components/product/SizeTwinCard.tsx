@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import {
@@ -14,10 +16,10 @@ const MAX_WEIGHT = 110;
 const DEFAULT_HEIGHT = 158;
 const DEFAULT_WEIGHT = 48;
 
-const FIT_ROWS: { key: FitFeedback; label: string; bar: string }[] = [
-  { key: "RUNS_SMALL", label: "Chạy nhỏ", bar: "bg-[#9F2D37]" },
-  { key: "TRUE_TO_SIZE", label: "Chuẩn size", bar: "bg-[#2D6A4F]" },
-  { key: "RUNS_LARGE", label: "Hơi rộng", bar: "bg-[#7A6658]" },
+const FIT_ROWS: { key: keyof SizeTwinResponse["fitBreakdown"]; label: string; bar: string }[] = [
+  { key: "runsSmallCount", label: "Chạy nhỏ", bar: "bg-[#9F2D37]" },
+  { key: "trueToSizeCount", label: "Chuẩn size", bar: "bg-[#2D6A4F]" },
+  { key: "runsLargeCount", label: "Hơi rộng", bar: "bg-[#7A6658]" },
 ];
 
 const FIT_LABELS: Record<FitFeedback, string> = {

@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { catalogApi } from "@/features/catalog";
 import { useCart } from "@/features/cart/useCart";

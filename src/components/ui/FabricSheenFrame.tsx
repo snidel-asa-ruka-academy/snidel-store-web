@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
 
 const MAX_TILT_DEG = 3.5;

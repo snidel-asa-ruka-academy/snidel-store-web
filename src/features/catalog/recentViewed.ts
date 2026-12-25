@@ -1,3 +1,5 @@
+"use client";
+
 const STORAGE_KEY = "snidel:recent-viewed";
 const MAX_SLUGS = 6;
 

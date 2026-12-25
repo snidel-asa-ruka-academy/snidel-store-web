@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+"use client";
+
+import { Link } from "@/lib/router-compat";
 import { ArrowUpRight } from "lucide-react";
 
 const FOOTER_COLUMNS: {

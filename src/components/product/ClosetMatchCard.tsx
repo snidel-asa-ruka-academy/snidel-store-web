@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+"use client";
+
+import { Link } from "@/lib/router-compat";
 import { useAuthStore } from "@/features/auth";
 import { useClosetMatchesQuery, type ClosetMatchItem } from "@/features/closet";
 import { isApiError } from "@/types/problemDetail";

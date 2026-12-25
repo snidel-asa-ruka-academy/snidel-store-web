@@ -18,7 +18,7 @@ import type {
 } from "./types";
 
 const baseUrl = (
-  import.meta.env.VITE_API_BASE_URL ?? "https://snidel-store-api.onrender.com"
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://snidel-store-api.onrender.com"
 ).replace(/\/+$/, "");
 
 export function decodeVoiceHeader(raw: string | null): string {

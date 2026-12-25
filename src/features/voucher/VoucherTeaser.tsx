@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo } from "react";
 import { formatVnd } from "@/lib/format";
 import { useActiveVouchersQuery } from "./useVoucherQueries";

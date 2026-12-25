@@ -1,5 +1,7 @@
+"use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@/lib/router-compat";
 import { ApiError } from "@/types/problemDetail";
 import { useCart } from "@/features/cart";
 import { formatVnd } from "@/lib/format";
@@ -208,8 +210,8 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
   const streamFinishedRef = useRef(false);
   const chunksRef = useRef<BlobPart[]>([]);
   const startedSpeakingRef = useRef(false);
-  const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const maxRecordingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recordingTimerRef = useRef<number | null>(null);
+  const maxRecordingTimerRef = useRef<number | null>(null);
   const cancelRecordingRef = useRef(false);
 
   const loadStatus = useCallback(async () => {

@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useRef, type ReactNode } from "react";
 
 export type EditorialDialogVariant = "sheet-right" | "modal-center" | "fullscreen";

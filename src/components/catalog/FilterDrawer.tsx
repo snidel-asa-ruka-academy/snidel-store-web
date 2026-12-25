@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef } from "react";
 import { Accordion } from "@/components/ui/Accordion";
 import { EditorialDialog } from "@/components/ui/EditorialDialog";

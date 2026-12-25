@@ -1,3 +1,5 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchProductReviewSummary, reviewApi } from "./reviewApi";
 import type { CreateReviewPayload } from "./types";

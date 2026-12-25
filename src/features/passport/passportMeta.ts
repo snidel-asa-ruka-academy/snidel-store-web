@@ -1,3 +1,5 @@
+"use client";
+
 export type EditionId = "1023" | "1201";
 
 export interface EditionMeta {

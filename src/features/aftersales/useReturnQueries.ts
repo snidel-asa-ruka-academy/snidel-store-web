@@ -1,3 +1,5 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { aftersalesApi } from "./aftersalesApi";
 import type { CreateReturnPayload } from "./types";

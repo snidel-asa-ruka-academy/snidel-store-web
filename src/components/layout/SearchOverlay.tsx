@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@/lib/router-compat";
 import { Search, Sparkles, X } from "lucide-react";
 import { EditorialDialog } from "@/components/ui/EditorialDialog";
 import { catalogApi } from "@/features/catalog";

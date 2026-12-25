@@ -1,6 +1,8 @@
+"use client";
+
 import { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from '@/lib/router-compat';
 import type { CapsuleLook, EditFilter, EditionId } from '@/data/capsule';
 import type { ProductSummary } from '@/types/api';
 import { EDITORIAL_EASE, gsap, GSAP_EDITORIAL_EASE, prefersReducedMotion, useGSAP } from '@/lib/motion';

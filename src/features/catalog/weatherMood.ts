@@ -1,3 +1,5 @@
+"use client";
+
 import type { EditionCode } from "./editionStore";
 
 export type MoodIcon = "sun" | "sunset" | "moon" | "rain";

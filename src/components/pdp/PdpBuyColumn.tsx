@@ -1,5 +1,7 @@
+"use client";
+
 import { useMemo } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Accordion, Button } from "@/components/ui";
 import { formatDateVN, formatVnd } from "@/lib/format";
 import type { ProductDetail, ProductVariant } from "@/types/api";

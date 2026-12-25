@@ -1,5 +1,7 @@
+"use client";
+
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { CloudRain, Moon, RotateCcw, Sunset, Sun } from "lucide-react";
 import {
   editionPillLabel,

@@ -1,5 +1,7 @@
+"use client";
+
 import { useMemo, useState, type FormEvent, type RefObject } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Check, Copy, Link2 } from "lucide-react";
 import { Button, EditorialDialog, Field, Input, StateView } from "@/components/ui";
 import { ProductCardSkeleton } from "@/components/ui/Skeleton";

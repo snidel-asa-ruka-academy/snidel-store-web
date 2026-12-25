@@ -1,5 +1,7 @@
+"use client";
+
 import { useMemo } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { useQueries } from "@tanstack/react-query";
 import {
   CATALOG_QUERY_KEYS,

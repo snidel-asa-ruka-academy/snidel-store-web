@@ -1,3 +1,5 @@
+"use client";
+
 import { useId, type MouseEvent } from "react";
 import { motion } from "motion/react";
 import { EDITION_LIST, type EditionId } from "@/data/capsule";
