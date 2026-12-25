@@ -5,6 +5,7 @@ import { Button, Input } from "@/components/ui";
 import { PdpBuyColumn, groupVariantsByColor } from "@/components/pdp/PdpBuyColumn";
 import { PdpCompleteLook } from "@/components/pdp/PdpCompleteLook";
 import { PdpGallery } from "@/components/pdp/PdpGallery";
+import { PersonalColorModal } from "@/components/product/PersonalColorModal";
 import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
 import { RecentlyViewedStrip } from "@/components/product/RecentlyViewedStrip";
 import { ClosetMatchCard } from "@/components/product/ClosetMatchCard";
@@ -422,6 +423,10 @@ export default function ProductDetailPage() {
                   aria-hidden="true"
                 />
               </Link>
+              <PersonalColorModal
+                product={product}
+                selectedColorName={selectedVariant?.colorName}
+              />
             </div>
           </nav>
         </div>
