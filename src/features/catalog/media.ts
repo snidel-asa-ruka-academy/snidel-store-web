@@ -3,6 +3,13 @@ import type { ProductImage } from "@/types/api";
 export type EditionCode = "1023" | "1201";
 export type ProductImageMode = "model" | "product";
 
+export const NEUTRAL_PRODUCT_PLACEHOLDER = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <rect x="0.5" y="0.5" width="399" height="499" fill="#F3EDE4" stroke="#D4C9BC" stroke-width="1"/>
+  <text x="200" y="256" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="26" letter-spacing="6" fill="#7A6658">SNIDEL</text>
+</svg>`,
+)}`;
+
 const FALLBACK_BY_EDITION: Record<EditionCode, string[]> = {
   "1023": [
     "/images/snidel-1023/pc-rail-01.webp",
@@ -33,7 +40,9 @@ const PRODUCT_ONLY_BY_EDITION: Record<EditionCode, string[]> = {
 };
 
 export function resolveProductModeImage(slug: string, primaryImageUrl: string | null | undefined, editionCode: string | null | undefined, mode: ProductImageMode): string {
-  if (mode === "model") return resolveProductImage(slug, primaryImageUrl, editionCode);
+  if (mode === "model" || !import.meta.env.DEV) {
+    return resolveProductImage(slug, primaryImageUrl, editionCode);
+  }
   const edition = inferEdition(slug, primaryImageUrl, editionCode);
   const index = [...slug.toLowerCase()].reduce((sum, char) => sum + char.charCodeAt(0), 0) % PRODUCT_ONLY_BY_EDITION[edition].length;
   return PRODUCT_ONLY_BY_EDITION[edition][index];
@@ -61,8 +70,9 @@ function inferEdition(
 }
 
 /**
- * Resolve a single product image for web: real URL passes through,
- * placeholder snidel.com/assets URLs map to a local editorial fallback.
+ * Resolve a single product image for web: real URL passes through.
+ * Missing/placeholder URLs use keyword/edition fallbacks in dev only,
+ * and a neutral placeholder in production so another product's photo is never shown.
  */
 export function resolveProductImage(
   slugOrName: string,
@@ -71,6 +81,9 @@ export function resolveProductImage(
 ): string {
   if (imageUrl && !isPlaceholderImageUrl(imageUrl)) {
     return imageUrl;
+  }
+  if (!import.meta.env.DEV) {
+    return NEUTRAL_PRODUCT_PLACEHOLDER;
   }
   const edition = inferEdition(slugOrName, imageUrl, editionCode);
   const haystack = `${slugOrName} ${imageUrl ?? ""}`.toLowerCase();
@@ -90,8 +103,8 @@ export interface ResolvedGalleryItem {
 }
 
 /**
- * Resolve a PDP gallery: real images first (sorted), otherwise local
- * fallbacks for the inferred edition with the first image primary.
+ * Resolve a PDP gallery: real images first (sorted), otherwise dev-only
+ * edition fallbacks or a single neutral placeholder in production.
  */
 export function resolveProductGallery(
   slug: string,
@@ -109,6 +122,10 @@ export function resolveProductGallery(
       colorName: img.colorName,
       isPrimary: img.isPrimary,
     }));
+  }
+
+  if (!import.meta.env.DEV) {
+    return [{ src: NEUTRAL_PRODUCT_PLACEHOLDER, altText: null, colorName: null, isPrimary: true }];
   }
 
   const edition = inferEdition(slug, undefined, editionCode);
