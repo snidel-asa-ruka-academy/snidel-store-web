@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
 import { Menu, Search, User, X } from "lucide-react";
 import { EditionSwitcher } from "./EditionSwitcher";
+import { NotificationBell } from "./NotificationBell";
 import { SearchOverlay } from "./SearchOverlay";
 import { EditorialDialog } from "@/components/ui/EditorialDialog";
 import { useAuthModalStore, useAuthStore } from "@/features/auth";
@@ -140,6 +141,8 @@ export function Navbar() {
               <span className="hidden xl:inline">Tìm kiếm</span>
             </button>
 
+            {profile && <NotificationBell />}
+
             <button
               type="button"
               onClick={handleAccountClick}
@@ -192,14 +195,17 @@ export function Navbar() {
         <div className="flex h-full flex-col justify-between p-6">
           <div className="flex items-center justify-between border-b border-[#D4C9BC]/70 pb-4">
             <span className="font-display text-2xl font-medium tracking-[0.12em]">SNIDEL × BM</span>
-            <button
-              type="button"
-              aria-label="Đóng menu"
-              onClick={() => setMobileOpen(false)}
-              className="cursor-pointer rounded-full border border-[#D4C9BC] p-2 text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] hover:bg-[#1F1B1A] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <span className="flex items-center gap-1">
+              <NotificationBell />
+              <button
+                type="button"
+                aria-label="Đóng menu"
+                onClick={() => setMobileOpen(false)}
+                className="cursor-pointer rounded-full border border-[#D4C9BC] p-2 text-[#1F1B1A] transition-colors hover:border-[#1F1B1A] hover:bg-[#1F1B1A] hover:text-[#FAF7F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </span>
           </div>
 
           <div className="pt-5">

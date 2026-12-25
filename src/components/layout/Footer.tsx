@@ -25,6 +25,16 @@ const FOOTER_COLUMNS: {
     ],
   },
   {
+    heading: "Hỗ trợ",
+    links: [
+      { label: "Hướng dẫn chọn cỡ", to: "/size-guide" },
+      { label: "Đổi trả & hoàn tiền", to: "/policies/returns" },
+      { label: "Giao hàng & thanh toán", to: "/policies/shipping" },
+      { label: "Quyền riêng tư", to: "/policies/privacy" },
+      { label: "Câu hỏi thường gặp", to: "/faq" },
+    ],
+  },
+  {
     heading: "Chính thức",
     links: [
       { label: "SNIDEL Official", href: "https://snidel.com/" },
@@ -41,7 +51,7 @@ const FOOTER_COLUMNS: {
 export function Footer() {
   return (
     <footer className="border-t border-[#D4C9BC]/70 bg-[#FAF7F2]">
-      <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-10 lg:px-14">
+      <div className="mx-auto grid w-full max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] md:px-10 lg:px-14">
         <div>
           <p className="whitespace-nowrap font-display text-2xl font-medium tracking-[0.12em] text-[#1F1B1A] uppercase xl:text-[1.65rem]">
             SNIDEL <span className="font-light italic opacity-60">×</span> ASA &amp; RUKA

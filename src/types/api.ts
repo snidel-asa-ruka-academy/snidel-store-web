@@ -312,6 +312,12 @@ export interface GuestOrderLookupRequest {
   contact: string;
 }
 
+export interface GuestCancelOrderRequest {
+  orderCode: string;
+  contact: string;
+  reason?: string | null;
+}
+
 export interface PaymentStatusResponse {
   orderCode: string;
   paymentMethod: PaymentMethod;

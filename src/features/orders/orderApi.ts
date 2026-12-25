@@ -1,10 +1,12 @@
 import { apiClient } from "@/lib/apiClient";
 import type {
   CancelOrderRequest,
+  GuestCancelOrderRequest,
   GuestOrderLookupRequest,
   Order,
   OrderStatus,
   OrderSummary,
+  PaymentSession,
   PaymentStatusResponse,
   PlaceGuestOrderRequest,
   PlaceOrderRequest,
@@ -27,6 +29,21 @@ export const orderApi = {
 
   lookupGuestOrder: (body: GuestOrderLookupRequest) =>
     apiClient.post<Order>("/api/v1/orders/guest/lookup", body, {
+      skipAuth: true,
+    }),
+
+  getGuestPaymentStatus: (body: GuestOrderLookupRequest) =>
+    apiClient.post<PaymentStatusResponse>("/api/v1/orders/guest/payment-status", body, {
+      skipAuth: true,
+    }),
+
+  cancelGuestOrder: (body: GuestCancelOrderRequest) =>
+    apiClient.post<Order>("/api/v1/orders/guest/cancel", body, {
+      skipAuth: true,
+    }),
+
+  retryGuestPayment: (body: GuestOrderLookupRequest) =>
+    apiClient.post<PaymentSession>("/api/v1/orders/guest/payment/retry", body, {
       skipAuth: true,
     }),
 

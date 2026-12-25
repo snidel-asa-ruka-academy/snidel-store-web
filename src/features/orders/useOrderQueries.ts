@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CART_QUERY_KEYS } from "@/features/cart";
 import type {
   CancelOrderRequest,
+  GuestCancelOrderRequest,
   GuestOrderLookupRequest,
   OrderStatus,
   PlaceGuestOrderRequest,
@@ -14,6 +15,8 @@ export const ORDER_QUERY_KEYS = {
   list: (status?: OrderStatus) => ["orders", "list", status ?? "ALL"] as const,
   detail: (orderCode: string) => ["orders", "detail", orderCode] as const,
   paymentStatus: (orderCode: string) => ["payments", "status", orderCode] as const,
+  guestPaymentStatus: (orderCode: string, contact: string) =>
+    ["payments", "guest-status", orderCode, contact] as const,
 };
 
 export function useOrdersQuery(enabled: boolean, status?: OrderStatus) {
@@ -114,8 +117,39 @@ export function useUpdateShippingAddressMutation() {
   });
 }
 
+export function useGuestPaymentStatusQuery(
+  params: { orderCode: string; contact: string } | null,
+  options?: { enabled?: boolean; refetchInterval?: number | false },
+) {
+  return useQuery({
+    queryKey: ORDER_QUERY_KEYS.guestPaymentStatus(
+      params?.orderCode ?? "",
+      params?.contact ?? "",
+    ),
+    queryFn: () =>
+      orderApi.getGuestPaymentStatus({
+        orderCode: params?.orderCode ?? "",
+        contact: params?.contact ?? "",
+      }),
+    enabled: Boolean(params?.orderCode && params?.contact) && (options?.enabled ?? true),
+    refetchInterval: options?.refetchInterval,
+  });
+}
+
 export function useGuestLookupMutation() {
   return useMutation({
     mutationFn: (body: GuestOrderLookupRequest) => orderApi.lookupGuestOrder(body),
+  });
+}
+
+export function useCancelGuestOrderMutation() {
+  return useMutation({
+    mutationFn: (body: GuestCancelOrderRequest) => orderApi.cancelGuestOrder(body),
+  });
+}
+
+export function useRetryGuestPaymentMutation() {
+  return useMutation({
+    mutationFn: (body: GuestOrderLookupRequest) => orderApi.retryGuestPayment(body),
   });
 }

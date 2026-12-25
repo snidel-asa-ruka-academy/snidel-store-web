@@ -278,6 +278,7 @@ export function CheckoutForm() {
     try {
       const voucherCode = appliedVoucherPreview?.code ?? null;
       let response: PlaceOrderResponse;
+      let guestContact: string | undefined;
       if (isGuest) {
         response = await placeGuestOrderMutation.mutateAsync({
           idempotencyKey,
@@ -293,6 +294,15 @@ export function CheckoutForm() {
             items: cart.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })),
           },
         });
+        guestContact = values.email.trim() || values.phone.trim();
+        try {
+          window.sessionStorage.setItem(
+            `snidel:guest-order:${response.order.orderCode}`,
+            guestContact,
+          );
+        } catch {
+          // sessionStorage may be unavailable (private mode / quota) — location state still carries it.
+        }
         await cart.clearCart().catch(() => undefined);
         // Fresh key for the next order attempt.
         setIdempotencyKey(generateIdempotencyKey());
@@ -322,7 +332,11 @@ export function CheckoutForm() {
 
       navigate(`/orders/${response.order.orderCode}`, {
         replace: true,
-        state: { order: response.order, payment: response.payment },
+        state: {
+          order: response.order,
+          payment: response.payment,
+          ...(guestContact ? { guestContact } : {}),
+        },
       });
     } catch (error) {
       if (error instanceof ApiError) {

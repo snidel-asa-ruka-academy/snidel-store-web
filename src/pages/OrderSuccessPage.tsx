@@ -9,8 +9,10 @@ import { isApiError } from "@/types/problemDetail";
 import {
   getOrderStatusMeta,
   getPaymentStatusMeta,
+  useGuestPaymentStatusQuery,
   useOrderDetailQuery,
   usePaymentStatusQuery,
+  useRetryGuestPaymentMutation,
   useRetryPaymentMutation,
 } from "@/features/orders";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
@@ -20,6 +22,18 @@ import type { Order, PaymentSession, PaymentStatus } from "@/types/api";
 interface OrderLocationState {
   order?: Order;
   payment?: PaymentSession;
+  guestContact?: string;
+}
+
+const GUEST_ORDER_STORAGE_PREFIX = "snidel:guest-order:";
+
+function readStoredGuestContact(orderCode: string | undefined): string | null {
+  if (!orderCode) return null;
+  try {
+    return window.sessionStorage.getItem(`${GUEST_ORDER_STORAGE_PREFIX}${orderCode}`);
+  } catch {
+    return null;
+  }
 }
 
 function isTerminalPaymentStatus(status: PaymentStatus | undefined): boolean {
@@ -85,9 +99,26 @@ export default function OrderSuccessPage() {
   const location = useLocation();
   const stateOrder = (location.state as OrderLocationState | null)?.order;
   const statePayment = (location.state as OrderLocationState | null)?.payment;
+  const stateGuestContact = (location.state as OrderLocationState | null)?.guestContact;
 
   const profile = useAuthStore((s) => s.profile);
   const isMember = Boolean(profile);
+
+  const guestContact = isMember
+    ? null
+    : (stateGuestContact ?? readStoredGuestContact(orderCode));
+
+  useEffect(() => {
+    if (!orderCode || !stateGuestContact) return;
+    try {
+      window.sessionStorage.setItem(
+        `${GUEST_ORDER_STORAGE_PREFIX}${orderCode}`,
+        stateGuestContact,
+      );
+    } catch {
+      // sessionStorage unavailable — polling still works via location state.
+    }
+  }, [orderCode, stateGuestContact]);
 
   const [paymentSession, setPaymentSession] = useState<PaymentSession | null>(
     statePayment ?? null,
@@ -125,41 +156,67 @@ export default function OrderSuccessPage() {
   const effectivePaymentStatus: PaymentStatus | undefined =
     order?.paymentStatus ?? undefined;
 
-  const shouldPoll =
+  const shouldPollBase =
     Boolean(isSepayOrder && orderCode) &&
     !isTerminalPaymentStatus(effectivePaymentStatus);
 
+  const shouldPollMember = shouldPollBase && isMember;
+  const shouldPollGuest = shouldPollBase && !isMember && Boolean(guestContact);
+
   const paymentStatusQuery = usePaymentStatusQuery(
-    shouldPoll ? orderCode : undefined,
-    shouldPoll,
+    shouldPollMember ? orderCode : undefined,
+    shouldPollMember,
+  );
+
+  const guestPaymentStatusQuery = useGuestPaymentStatusQuery(
+    shouldPollGuest && orderCode && guestContact
+      ? { orderCode, contact: guestContact }
+      : null,
+    {
+      enabled: shouldPollGuest,
+      refetchInterval: shouldPollGuest ? 4000 : false,
+    },
   );
 
   const [pollTick, setPollTick] = useState(0);
 
   // Poll every 4s while the payment is pending; stop on terminal status/unmount.
   useEffect(() => {
-    if (!shouldPoll) return;
+    if (!shouldPollMember) return;
     const timer = window.setInterval(() => setPollTick((t) => t + 1), 4000);
     return () => window.clearInterval(timer);
-  }, [shouldPoll]);
+  }, [shouldPollMember]);
 
   useEffect(() => {
-    if (!shouldPoll || pollTick === 0) return;
+    if (!shouldPollMember || pollTick === 0) return;
     void paymentStatusQuery.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pollTick]);
 
-  const polledStatus = paymentStatusQuery.data?.paymentStatus;
+  const polledStatus = isMember
+    ? paymentStatusQuery.data?.paymentStatus
+    : guestPaymentStatusQuery.data?.paymentStatus;
   const displayPaymentStatus: PaymentStatus =
     polledStatus ?? effectivePaymentStatus ?? "UNPAID";
+  const isPollingPayment = shouldPollMember || shouldPollGuest;
 
   const retryMutation = useRetryPaymentMutation();
+  const guestRetryMutation = useRetryGuestPaymentMutation();
 
   const handleRetry = async () => {
     if (!orderCode) return;
     try {
-      const res = await retryMutation.mutateAsync(orderCode);
-      setPaymentSession(res.payment);
+      if (!isMember) {
+        if (!guestContact) return;
+        const session = await guestRetryMutation.mutateAsync({
+          orderCode,
+          contact: guestContact,
+        });
+        setPaymentSession(session);
+      } else {
+        const res = await retryMutation.mutateAsync(orderCode);
+        setPaymentSession(res.payment);
+      }
       showToast({
         kind: "success",
         title: "Đã tạo phiên thanh toán mới",
@@ -268,9 +325,9 @@ export default function OrderSuccessPage() {
             orderCode={order.orderCode}
             orderTotal={order.totalAmount}
             paymentStatus={displayPaymentStatus}
-            isPolling={shouldPoll}
+            isPolling={isPollingPayment}
             onRetry={() => void handleRetry()}
-            isRetrying={retryMutation.isPending}
+            isRetrying={isMember ? retryMutation.isPending : guestRetryMutation.isPending}
           />
         ) : (
           <section

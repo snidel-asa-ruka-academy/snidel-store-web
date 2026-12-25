@@ -23,6 +23,9 @@ const AccountPage = lazy(() => import("@/pages/AccountPage"));
 const GuestOrderLookupPage = lazy(() => import("@/pages/GuestOrderLookupPage"));
 const PassportPage = lazy(() => import("@/pages/PassportPage"));
 const TryOnStudioPage = lazy(() => import("@/pages/TryOnStudioPage"));
+const SizeGuidePage = lazy(() => import("@/pages/SizeGuidePage"));
+const PolicyPage = lazy(() => import("@/pages/PolicyPage"));
+const FaqPage = lazy(() => import("@/pages/FaqPage"));
 
 function RouteFallback() {
   return (
@@ -129,6 +132,30 @@ export default function App() {
             element={
               <Suspense fallback={<RouteFallback />}>
                 <TryOnStudioPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/size-guide"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <SizeGuidePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/policies/:type"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <PolicyPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/faq"
+            element={
+              <Suspense fallback={<RouteFallback />}>
+                <FaqPage />
               </Suspense>
             }
           />

@@ -1,7 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Badge, Button, Field, Input } from "@/components/ui";
-import { useGuestLookupMutation, getOrderStatusMeta, getPaymentStatusMeta } from "@/features/orders";
+import {
+  useGuestLookupMutation,
+  getOrderStatusMeta,
+  getPaymentStatusMeta,
+  submitSepayCheckoutForm,
+  useCancelGuestOrderMutation,
+  useRetryGuestPaymentMutation,
+} from "@/features/orders";
 import {
   getReturnStatusMeta,
   getReturnTypeLabel,
@@ -11,6 +18,7 @@ import { CareGuideCard } from "@/components/order/CareGuideCard";
 import { ReturnRequestModal } from "@/components/order/ReturnRequestModal";
 import { resolveProductImage } from "@/features/catalog";
 import { formatDateTimeVN, formatVnd } from "@/lib/format";
+import { showToast } from "@/lib/toastStore";
 import { isApiError } from "@/types/problemDetail";
 import type { Order } from "@/types/api";
 
@@ -32,8 +40,14 @@ export default function GuestOrderLookupPage() {
   const [result, setResult] = useState<Order | null>(null);
   const [lookupContact, setLookupContact] = useState("");
   const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const lookupMutation = useGuestLookupMutation();
+  const cancelGuestMutation = useCancelGuestOrderMutation();
+  const retryGuestPaymentMutation = useRetryGuestPaymentMutation();
   const lookupEmail = lookupContact.includes("@") ? lookupContact : undefined;
   const returnsQuery = useOrderReturnsQuery(result?.orderCode, lookupEmail, Boolean(result));
   const returns = returnsQuery.data ?? [];
@@ -59,11 +73,77 @@ export default function GuestOrderLookupPage() {
       const order = await lookupMutation.mutateAsync({ orderCode: cleanCode, contact: cleanContact });
       setLookupContact(cleanContact);
       setResult(order);
+      setConfirmingCancel(false);
+      setCancelReason("");
+      setCancelError(null);
+      setRetryError(null);
     } catch (caught) {
       setResult(null);
       setLookupError(friendlyLookupError(caught));
     }
   }
+
+  async function handleCancelGuestOrder() {
+    if (!result) return;
+    setCancelError(null);
+    try {
+      const updated = await cancelGuestMutation.mutateAsync({
+        orderCode: result.orderCode,
+        contact: lookupContact,
+        reason: cancelReason.trim() || null,
+      });
+      setResult(updated);
+      setConfirmingCancel(false);
+      setCancelReason("");
+      showToast({
+        kind: "success",
+        title: "Đã hủy đơn hàng",
+        description: `Đơn ${updated.orderCode} đã được hủy.`,
+      });
+    } catch (caught) {
+      setCancelError(
+        isApiError(caught)
+          ? caught.detail
+          : "Không hủy được đơn hàng lúc này. Vui lòng thử lại.",
+      );
+    }
+  }
+
+  async function handleRetryGuestPayment() {
+    if (!result) return;
+    setRetryError(null);
+    try {
+      const session = await retryGuestPaymentMutation.mutateAsync({
+        orderCode: result.orderCode,
+        contact: lookupContact,
+      });
+      const checkoutUrl = session.checkoutUrl ?? "";
+      const formFields = session.formFields ?? {};
+      const opened = checkoutUrl ? submitSepayCheckoutForm(checkoutUrl, formFields) : false;
+      if (!opened) {
+        setRetryError("Không mở được cổng thanh toán SePay. Vui lòng thử lại sau giây lát.");
+        return;
+      }
+      showToast({
+        kind: "success",
+        title: "Đã tạo phiên thanh toán SePay mới",
+        description: "Vui lòng hoàn tất chuyển khoản ở tab vừa mở.",
+      });
+    } catch (caught) {
+      setRetryError(
+        isApiError(caught)
+          ? caught.detail
+          : "Không tạo được phiên thanh toán mới. Vui lòng thử lại.",
+      );
+    }
+  }
+
+  const canCancelGuest =
+    result?.status === "PENDING" || result?.status === "CONFIRMED";
+  const canRetrySepay =
+    result?.paymentMethod === "SEPAY" &&
+    result?.status === "PENDING" &&
+    result?.paymentStatus === "UNPAID";
 
   const statusMeta = result ? getOrderStatusMeta(result.status) : null;
   const paymentMeta = result ? getPaymentStatusMeta(result.paymentStatus) : null;
@@ -257,14 +337,35 @@ export default function GuestOrderLookupPage() {
           </section>
 
           <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#D4C9BC] pt-4">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setReturnModalOpen(true)}
-              disabled={result.status === "CANCELLED" || result.status === "REJECTED"}
-            >
-              Yêu cầu đổi size / trả hàng
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setReturnModalOpen(true)}
+                disabled={result.status === "CANCELLED" || result.status === "REJECTED"}
+              >
+                Yêu cầu đổi size / trả hàng
+              </Button>
+              {canRetrySepay ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  loading={retryGuestPaymentMutation.isPending}
+                  onClick={() => void handleRetryGuestPayment()}
+                >
+                  Thanh toán lại SePay
+                </Button>
+              ) : null}
+              {canCancelGuest && !confirmingCancel ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setConfirmingCancel(true)}
+                >
+                  Hủy đơn hàng
+                </Button>
+              ) : null}
+            </div>
             <Link
               to={`/orders/${encodeURIComponent(result.orderCode)}`}
               className="text-sm font-medium text-[#1F1B1A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
@@ -272,6 +373,56 @@ export default function GuestOrderLookupPage() {
               Mở trang đơn hàng →
             </Link>
           </div>
+
+          {retryError ? (
+            <p role="alert" className="mt-3 text-sm text-[#9F2D37]">
+              {retryError}
+            </p>
+          ) : null}
+
+          {confirmingCancel ? (
+            <div className="mt-4 flex flex-col gap-3 border border-[#9F2D37]/30 bg-[#FAF7F2] px-4 py-4">
+              <p className="text-sm font-medium text-[#1F1B1A]">
+                Bạn chắc chắn muốn hủy đơn này?
+              </p>
+              <Field label="Lý do hủy (không bắt buộc)">
+                <textarea
+                  rows={3}
+                  value={cancelReason}
+                  onChange={(event) => setCancelReason(event.target.value)}
+                  disabled={cancelGuestMutation.isPending}
+                  placeholder="Ví dụ: tôi đặt nhầm size"
+                  className="w-full rounded-sm border border-[#D4C9BC] bg-white px-3.5 py-2.5 text-sm text-[#1F1B1A] placeholder:text-[#7A6658]/70 focus:border-[#1F1B1A] focus:outline-none disabled:opacity-50"
+                />
+              </Field>
+              {cancelError ? (
+                <p role="alert" className="text-sm text-[#9F2D37]">
+                  {cancelError}
+                </p>
+              ) : null}
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setConfirmingCancel(false);
+                    setCancelError(null);
+                  }}
+                  disabled={cancelGuestMutation.isPending}
+                >
+                  Giữ đơn
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  loading={cancelGuestMutation.isPending}
+                  onClick={() => void handleCancelGuestOrder()}
+                >
+                  Xác nhận hủy đơn
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </article>
       ) : null}
 
