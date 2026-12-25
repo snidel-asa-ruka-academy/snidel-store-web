@@ -92,3 +92,43 @@ export interface VoiceTurnResult {
   outfit?: VoiceOutfitCard;
   comparison?: VoiceComparisonCard;
 }
+
+export interface VoiceStreamTranscriptEvent {
+  text: string;
+}
+
+export interface VoiceStreamSentenceEvent {
+  index: number;
+  text: string;
+}
+
+export interface VoiceStreamAudioEvent {
+  index: number;
+  mimeType: string;
+  base64: string;
+}
+
+export interface VoiceStreamDoneEvent {
+  fullText: string;
+  sentenceCount: number;
+  firstChunkMs?: number;
+}
+
+export interface VoiceStreamErrorEvent {
+  code?: string;
+  message?: string;
+}
+
+export interface VoiceStreamCallbacks {
+  onTranscript?: (event: VoiceStreamTranscriptEvent) => void;
+  onSentence?: (event: VoiceStreamSentenceEvent) => void;
+  onAudio?: (event: VoiceStreamAudioEvent) => void;
+  onDone?: (event: VoiceStreamDoneEvent) => void;
+  onError?: (event: VoiceStreamErrorEvent) => void;
+}
+
+export interface VoiceStreamResult {
+  fullText: string;
+  sentenceCount: number;
+  firstChunkMs?: number;
+}

@@ -12,6 +12,8 @@ import type {
   VoiceOutfitItemVariant,
   VoiceProductCard,
   VoiceStatusResponse,
+  VoiceStreamCallbacks,
+  VoiceStreamResult,
   VoiceTurnResult,
 } from "./types";
 
@@ -402,4 +404,211 @@ export async function sendVoiceImageStylist({
     signal,
   });
   return readVoiceTurn(response);
+}
+
+interface SseFrame {
+  event: string;
+  data: string;
+}
+
+function createSseParser(onFrame: (frame: SseFrame) => void) {
+  let line = "";
+  let eventName = "";
+  let dataLines: string[] = [];
+  let sawCR = false;
+
+  const dispatch = () => {
+    if (dataLines.length > 0) {
+      onFrame({ event: eventName || "message", data: dataLines.join("\n") });
+    }
+    eventName = "";
+    dataLines = [];
+  };
+
+  const handleLine = (current: string) => {
+    if (current === "") {
+      dispatch();
+      return;
+    }
+    if (current.startsWith(":")) return;
+    const colon = current.indexOf(":");
+    const field = colon === -1 ? current : current.slice(0, colon);
+    let value = colon === -1 ? "" : current.slice(colon + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+    if (field === "event") eventName = value;
+    else if (field === "data") dataLines.push(value);
+  };
+
+  return {
+    push(chunk: string) {
+      for (const char of chunk) {
+        if (char === "\r") {
+          handleLine(line);
+          line = "";
+          sawCR = true;
+          continue;
+        }
+        if (char === "\n") {
+          if (sawCR) {
+            sawCR = false;
+            continue;
+          }
+          handleLine(line);
+          line = "";
+          continue;
+        }
+        sawCR = false;
+        line += char;
+      }
+    },
+    flush() {
+      if (line.length > 0) {
+        handleLine(line);
+        line = "";
+      }
+      dispatch();
+    },
+  };
+}
+
+function streamError(caught: unknown): ApiError {
+  if (caught instanceof ApiError) return caught;
+  const detail = caught instanceof Error && caught.message.trim() ? caught.message.trim() : undefined;
+  return new ApiError({
+    status: 500,
+    title: "Không thể xử lý phản hồi",
+    detail: detail ?? "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+  });
+}
+
+export async function streamVoiceChat({
+  text,
+  history,
+  editionCode,
+  includeAudio = true,
+  signal,
+  callbacks,
+}: {
+  text: string;
+  history: VoiceHistoryMessage[];
+  editionCode?: string;
+  includeAudio?: boolean;
+  signal?: AbortSignal;
+  callbacks?: VoiceStreamCallbacks;
+}): Promise<VoiceStreamResult> {
+  const recentSlugs = getRecentViewedSlugs();
+  const headers = await buildAuthHeaders();
+  const response = await fetch(
+    `${baseUrl}/api/v1/voice/chat-stream?includeAudio=${includeAudio ? "true" : "false"}`,
+    {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify({
+        text,
+        history: trimVoiceHistory(history),
+        ...(editionCode ? { editionCode } : {}),
+        ...(recentSlugs.length > 0 ? { recentSlugs } : {}),
+      }),
+      signal,
+    },
+  );
+  if (!response.ok) return throwVoiceError(response);
+  if (!response.body) {
+    throw new Error("Trình duyệt không hỗ trợ đọc luồng phản hồi.");
+  }
+
+  let doneEvent: VoiceStreamResult | undefined;
+  let sentenceText = "";
+  let sentenceCount = 0;
+
+  const handleFrame = ({ event, data }: SseFrame) => {
+    if (data === "[DONE]") return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!isRecord(parsed)) return;
+    const eventType = event !== "message" ? event : optionalTrimmedString(parsed.type) ?? "";
+    switch (eventType) {
+      case "transcript": {
+        const transcript = optionalTrimmedString(parsed.text);
+        if (transcript !== undefined) callbacks?.onTranscript?.({ text: transcript });
+        return;
+      }
+      case "sentence": {
+        const index = finiteNumber(parsed.index);
+        const textValue = typeof parsed.text === "string" ? parsed.text : undefined;
+        if (index === undefined || textValue === undefined) return;
+        sentenceText += textValue;
+        sentenceCount += 1;
+        callbacks?.onSentence?.({ index, text: textValue });
+        return;
+      }
+      case "audio": {
+        const index = finiteNumber(parsed.index);
+        const mimeType = optionalTrimmedString(parsed.mimeType);
+        const base64 = typeof parsed.base64 === "string" ? parsed.base64 : undefined;
+        if (index === undefined || !mimeType || base64 === undefined) return;
+        callbacks?.onAudio?.({ index, mimeType, base64 });
+        return;
+      }
+      case "done": {
+        const fullText = typeof parsed.fullText === "string" ? parsed.fullText : sentenceText;
+        const count = finiteNumber(parsed.sentenceCount) ?? sentenceCount;
+        const firstChunkMs = finiteNumber(parsed.firstChunkMs);
+        const result: VoiceStreamResult = {
+          fullText,
+          sentenceCount: count,
+          ...(firstChunkMs !== undefined ? { firstChunkMs } : {}),
+        };
+        doneEvent = result;
+        callbacks?.onDone?.(result);
+        return;
+      }
+      case "error": {
+        const code = optionalTrimmedString(parsed.code);
+        const message = optionalTrimmedString(parsed.message);
+        callbacks?.onError?.({ ...(code ? { code } : {}), ...(message ? { message } : {}) });
+        throw new ApiError({
+          status: 500,
+          title: "Không thể xử lý yêu cầu",
+          detail: message ?? "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+          ...(code ? { code } : {}),
+        });
+      }
+      default:
+        return;
+    }
+  };
+
+  const parser = createSseParser(handleFrame);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) parser.push(decoder.decode(value, { stream: true }));
+    }
+    parser.push(decoder.decode());
+    parser.flush();
+  } catch (caught) {
+    void reader.cancel().catch(() => undefined);
+    throw streamError(caught);
+  } finally {
+    reader.releaseLock();
+  }
+
+  return (
+    doneEvent ?? {
+      fullText: sentenceText,
+      sentenceCount,
+    }
+  );
 }

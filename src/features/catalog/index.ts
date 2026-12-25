@@ -10,7 +10,21 @@ export {
   useDemandSignalsQuery,
   type DemandSignals,
 } from "./demandApi";
-export { useEditionStore, type EditionCode } from "./editionStore";
+export {
+  useEditionStore, type EditionCode,
+} from "./editionStore";
+export {
+  editionPillLabel,
+  fetchWeatherMood,
+  isRainCode,
+  resolveTimeMood,
+  resolveWeatherMood,
+  type MoodIcon,
+  type MoodId,
+  type TimeMoodId,
+  type WeatherMood,
+  type WeatherMoodId,
+} from "./weatherMood";
 export {
   getRecentViewedSlugs,
   trackRecentViewedSlug,

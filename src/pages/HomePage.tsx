@@ -3,6 +3,7 @@ import { EDITIONS } from "@/data/capsule";
 import { useEditionStore } from "@/features/catalog";
 import { useProductsQuery } from "@/features/catalog";
 import { DropSheet } from "@/components/home/DropSheet";
+import { WeatherMoodStrip } from "@/components/home/WeatherMoodStrip";
 import { DropCountdownBanner } from "@/components/home/DropCountdownBanner";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
@@ -31,6 +32,7 @@ export default function HomePage() {
       <div className="absolute inset-0 bg-[#1F1B1A]/25" />
       <div className="absolute bottom-8 left-6 text-white md:bottom-14 md:left-14"><p className="text-[10px] tracking-[.2em]">{hero.eyebrow}</p><p className="mt-2 font-display text-4xl italic md:text-6xl">{hero.titleLine1} {hero.titleLine2}</p><Link className="mt-5 inline-block border-b border-white pb-1 text-xs" to={`/shop?editionCode=${editionCode}`}>Mua bộ sưu tập</Link></div>
     </section>
+    <WeatherMoodStrip />
     <div className="overflow-hidden border-y border-[#D4C9BC]/70 py-3" aria-label="Campaign"><div className="animate-marquee flex min-w-max gap-12 text-[10px] tracking-[.2em] text-[#7A6658]">{[...edition.marqueeItems, ...edition.marqueeItems].map((item, i) => <span key={`${item.text}-${i}`}>{item.text}</span>)}</div></div>
     <DropSheet looks={looks} subtitle={edition.dropSubtitle} editionId={editionCode} products={products.data?.items} />
     <section className="cv-auto border-y border-[#D4C9BC]/70" id="editorial"><div className="mx-auto max-w-7xl px-6 py-12 md:px-10 md:py-16 lg:px-14"><div className="mb-6 flex items-end justify-between"><div><p className="text-[10px] tracking-[.2em] text-[#7A6658]">SHOPPING LIST</p><h2 className="mt-2 font-display text-4xl italic">In this edition</h2></div><Link to="/lookbook" className="text-xs underline underline-offset-4">Tất cả looks</Link></div><div className="grid grid-cols-2 gap-x-4 md:grid-cols-4">{looks.slice(0, 4).map((look) => <Link className="border-t border-[#D4C9BC] pt-3" key={look.id} to="/lookbook"><img className="aspect-[4/5] w-full object-cover" src={look.stripImage} alt={look.imageAlt} loading="lazy" /><p className="mt-2 text-xs">{look.editLabel} · {look.titleLine1}</p></Link>)}</div></div></section>

@@ -19,6 +19,7 @@ import {
   sendVoiceAudio,
   sendVoiceImageStylist,
   sendVoiceText,
+  streamVoiceChat,
   trimVoiceHistory,
 } from "./voiceApi";
 
@@ -199,6 +200,12 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
   const speechRef = useRef<SpeechRecognitionLike | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const streamAudioMapRef = useRef<Map<number, { mimeType: string; base64: string }>>(new Map());
+  const streamNextAudioIndexRef = useRef<number | null>(null);
+  const streamAudioPlayingRef = useRef(false);
+  const streamAudioRef = useRef<HTMLAudioElement | null>(null);
+  const streamObjectUrlsRef = useRef<Set<string>>(new Set());
+  const streamFinishedRef = useRef(false);
   const chunksRef = useRef<BlobPart[]>([]);
   const startedSpeakingRef = useRef(false);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -221,9 +228,30 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
     void loadStatus();
   }, [loadStatus]);
 
+  const clearStreamAudio = useCallback(() => {
+    streamAudioMapRef.current.clear();
+    streamNextAudioIndexRef.current = null;
+    streamAudioPlayingRef.current = false;
+    streamFinishedRef.current = false;
+    const active = streamAudioRef.current;
+    if (active) {
+      streamAudioRef.current = null;
+      active.onended = null;
+      active.onerror = null;
+      active.pause();
+      active.removeAttribute("src");
+      active.load();
+    }
+    for (const url of streamObjectUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    streamObjectUrlsRef.current.clear();
+  }, []);
+
   const cleanupMedia = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    clearStreamAudio();
     if (audioRef.current) {
       const activeAudio = audioRef.current;
       audioRef.current = null;
@@ -263,7 +291,71 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
     contextRef.current = null;
     if (context && context.state !== "closed") void context.close().catch(() => undefined);
     setState((current) => (current === "idle" ? current : "idle"));
-  }, []);
+  }, [clearStreamAudio]);
+
+  const finishStreamIfIdle = useCallback(() => {
+    if (!streamFinishedRef.current) return;
+    if (streamAudioPlayingRef.current) return;
+    if (streamAudioMapRef.current.size > 0) return;
+    streamFinishedRef.current = false;
+    cleanupMedia();
+  }, [cleanupMedia]);
+
+  const pumpStreamAudioRef = useRef<() => void>(() => undefined);
+  const pumpStreamAudio = useCallback(() => {
+    if (streamAudioPlayingRef.current) return;
+    const map = streamAudioMapRef.current;
+    while (map.size > 0) {
+      let nextIndex = streamNextAudioIndexRef.current;
+      if (nextIndex === null) {
+        nextIndex = Math.min(...map.keys());
+        streamNextAudioIndexRef.current = nextIndex;
+      }
+      let chunk = map.get(nextIndex);
+      if (!chunk) {
+        if (!streamFinishedRef.current) return;
+        nextIndex = Math.min(...map.keys());
+        streamNextAudioIndexRef.current = nextIndex;
+        chunk = map.get(nextIndex);
+        if (!chunk) break;
+      }
+      map.delete(nextIndex);
+      streamNextAudioIndexRef.current = nextIndex + 1;
+      let url: string;
+      try {
+        const binary = atob(chunk.base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        const blob = new Blob([bytes], { type: chunk.mimeType || "audio/mpeg" });
+        url = URL.createObjectURL(blob);
+      } catch {
+        continue;
+      }
+      streamObjectUrlsRef.current.add(url);
+      const audio = new Audio(url);
+      streamAudioRef.current = audio;
+      streamAudioPlayingRef.current = true;
+      setState("speaking");
+      const release = () => {
+        if (streamAudioRef.current === audio) streamAudioRef.current = null;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.removeAttribute("src");
+        audio.load();
+        if (streamObjectUrlsRef.current.delete(url)) URL.revokeObjectURL(url);
+        streamAudioPlayingRef.current = false;
+        pumpStreamAudioRef.current();
+      };
+      audio.onended = release;
+      audio.onerror = release;
+      void audio.play().catch(() => {
+        if (streamAudioRef.current === audio) release();
+      });
+      return;
+    }
+    finishStreamIfIdle();
+  }, [finishStreamIfIdle]);
+  pumpStreamAudioRef.current = pumpStreamAudio;
 
   const cancelPendingAction = useCallback(() => {
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
@@ -352,19 +444,24 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
   useEffect(() => () => stopAll(), [stopAll]);
 
   const playTurn = useCallback(
-    async (result: Awaited<ReturnType<typeof sendVoiceText>>) => {
+    async (
+      result: Awaited<ReturnType<typeof sendVoiceText>>,
+      playOptions?: { userMessageAlreadyAdded?: boolean },
+    ) => {
       setActionFeedback(null);
       cancelPendingAction();
-      setMessages((current) => [
-        ...current,
-        {
-          id: `${Date.now()}-user`,
-          role: "user",
-          content: result.userText,
-          sttProvider: result.sttProvider,
-          createdAt: new Date().toISOString(),
-        },
-        {
+      setMessages((current) => {
+        const next: VoiceMessage[] = [];
+        if (!playOptions?.userMessageAlreadyAdded) {
+          next.push({
+            id: `${Date.now()}-user`,
+            role: "user",
+            content: result.userText,
+            sttProvider: result.sttProvider,
+            createdAt: new Date().toISOString(),
+          });
+        }
+        next.push({
           id: `${Date.now()}-assistant`,
           role: "assistant",
           content: result.replyText,
@@ -373,8 +470,9 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
           outfit: result.outfit,
           comparison: result.comparison,
           createdAt: new Date().toISOString(),
-        },
-      ]);
+        });
+        return [...current, ...next];
+      });
 
       if (result.action?.type === "ADD_TO_CART" && onAddToCartRef.current) {
         const action2 = result.action;
@@ -471,10 +569,100 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
       const history = trimVoiceHistory(messages).map(
         ({ role, content }): VoiceHistoryMessage => ({ role, content }),
       );
-      try {
-        await playTurn(
-          await sendVoiceText({ text: cleanText, history, editionCode, signal: controller.signal }),
+      const userId = `${Date.now()}-user`;
+      const assistantId = `${Date.now()}-assistant`;
+      setMessages((current) => [
+        ...current,
+        {
+          id: userId,
+          role: "user",
+          content: cleanText,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+
+      let streamedSentence = false;
+      let assistantMessageCreated = false;
+      const ensureAssistantMessage = () => {
+        if (assistantMessageCreated) return;
+        assistantMessageCreated = true;
+        setMessages((current) => [
+          ...current,
+          {
+            id: assistantId,
+            role: "assistant",
+            content: "",
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+      };
+      const setAssistantContent = (content: string) => {
+        setMessages((current) =>
+          current.map((message) =>
+            message.id === assistantId ? { ...message, content } : message,
+          ),
         );
+      };
+
+      try {
+        try {
+          const streamResult = await streamVoiceChat({
+            text: cleanText,
+            history,
+            editionCode,
+            includeAudio: true,
+            signal: controller.signal,
+            callbacks: {
+              onSentence: ({ text: sentenceText }) => {
+                if (controller.signal.aborted) return;
+                streamedSentence = true;
+                ensureAssistantMessage();
+                setMessages((current) =>
+                  current.map((message) =>
+                    message.id === assistantId
+                      ? { ...message, content: message.content + sentenceText }
+                      : message,
+                  ),
+                );
+              },
+              onAudio: (chunk) => {
+                if (controller.signal.aborted) return;
+                streamAudioMapRef.current.set(chunk.index, {
+                  mimeType: chunk.mimeType,
+                  base64: chunk.base64,
+                });
+                pumpStreamAudio();
+              },
+              onDone: ({ fullText }) => {
+                if (controller.signal.aborted || !fullText) return;
+                ensureAssistantMessage();
+                setAssistantContent(fullText);
+              },
+            },
+          });
+          if (controller.signal.aborted) return;
+          if (streamResult.fullText) {
+            ensureAssistantMessage();
+            setAssistantContent(streamResult.fullText);
+          }
+          streamFinishedRef.current = true;
+          pumpStreamAudio();
+          finishStreamIfIdle();
+        } catch (streamCaught) {
+          if (controller.signal.aborted) return;
+          if (streamedSentence) {
+            clearStreamAudio();
+            throw streamCaught;
+          }
+          clearStreamAudio();
+          const fallbackResult = await sendVoiceText({
+            text: cleanText,
+            history,
+            editionCode,
+            signal: controller.signal,
+          });
+          await playTurn(fallbackResult, { userMessageAlreadyAdded: true });
+        }
       } catch (caught) {
         if (controller.signal.aborted) return;
         setState("error");
@@ -483,7 +671,15 @@ export function useVoiceStylist(editionCode?: string, options?: UseVoiceStylistO
         if (abortRef.current === controller) abortRef.current = null;
       }
     },
-    [editionCode, messages, playTurn, stopAll],
+    [
+      clearStreamAudio,
+      editionCode,
+      finishStreamIfIdle,
+      messages,
+      playTurn,
+      pumpStreamAudio,
+      stopAll,
+    ],
   );
 
   const sendImage = useCallback(
