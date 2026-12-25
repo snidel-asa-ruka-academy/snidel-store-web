@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { MotionConfig } from "motion/react";
 import { Layout } from "@/components/layout/Layout";
 import { CartDrawer } from "@/components/cart/CartDrawer";
+import { ImportBagHandler } from "@/components/cart/ImportBagHandler";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { VoiceStylistDrawer } from "@/components/voice/VoiceStylistDrawer";
 import { ToastHost } from "@/components/ui/ToastHost";
@@ -200,6 +201,7 @@ export default function App() {
       </ErrorBoundary>
 
       <CartDrawer />
+      <ImportBagHandler />
       <AuthModal />
       <VoiceStylistDrawer />
       <ToastHost />
