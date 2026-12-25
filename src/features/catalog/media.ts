@@ -34,18 +34,62 @@ const FALLBACK_BY_KEYWORD: { keywords: string[]; edition: EditionCode; index: nu
   { keywords: ["skirt", "satin"], edition: "1201", index: 0 },
 ];
 
-const PRODUCT_ONLY_BY_EDITION: Record<EditionCode, string[]> = {
-  "1023": ["/images/snidel-1023/product/stack-c-02.webp_a9cef670.png", "/images/snidel-1023/product/stack-b-01.webp_641e6565.png", "/images/snidel-1023/product/meets-05.webp_d32b3070.png", "/images/snidel-1023/product/meets-02.webp_f2caf24c.png"],
-  "1201": ["/images/snidel-1201/official-products/SWFC265068_c_003_L.jpg", "/images/snidel-1201/official-products/SWNT265121_c_089_L.jpg", "/images/snidel-1201/official-products/SWGB265629_c_035_L.jpg", "/images/snidel-1201/product-only/SWGS265620_c_058_L.jpg"],
+/** Verified real model-worn photos (640px) for the 13 live catalog SKUs. */
+export const MODEL_IMAGE_BY_SLUG: Record<string, string> = {
+  "blush-shaggy-cardigan-slip": "/images-1/models/look-1-640.webp",
+  "ribbon-bow-pinafore": "/images-1/models/look-2-640.webp",
+  "blush-teddy-lace-mini": "/images-1/models/look-3-640.webp",
+  "belted-wool-maxi-trench": "/images-1/models/look-4-640.webp",
+  "houndstooth-bow-cape-coat": "/images-1/models/look-5-640.webp",
+  "sheer-polka-dot-ruffle-dress": "/images-1/models/look-6-640.webp",
+  "tulle-flare-mini-skort-black": "/images-1/models/look-5-640.webp",
+  "square-toe-long-boots-beige": "/images-1/models/look-4-640.webp",
+  "square-toe-long-boots-black": "/images-1/models/look-3-640.webp",
+  "bow-chunky-heel-pumps-black": "/images-1/models/look-6-640.webp",
+  "quilted-vanity-bag-floral": "/images-1/models/look-2-640.webp",
+  "quilted-vanity-bag-black": "/images-1/models/look-5-640.webp",
+  "long-shoulder-bag-mocha": "/images-1/models/look-3-640.webp",
+};
+
+/** Verified real model-worn photos (1080px) used as the second PDP gallery item. */
+export const MODEL_GALLERY_BY_SLUG: Record<string, string> = {
+  "blush-shaggy-cardigan-slip": "/images-1/models/look-1-1080.webp",
+  "ribbon-bow-pinafore": "/images-1/models/look-2-1080.webp",
+  "blush-teddy-lace-mini": "/images-1/models/look-3-1080.webp",
+  "belted-wool-maxi-trench": "/images-1/models/look-4-1080.webp",
+  "houndstooth-bow-cape-coat": "/images-1/models/look-5-1080.webp",
+  "sheer-polka-dot-ruffle-dress": "/images-1/models/look-6-1080.webp",
+  "tulle-flare-mini-skort-black": "/images-1/models/look-5-1080.webp",
+  "square-toe-long-boots-beige": "/images-1/models/look-4-1080.webp",
+  "square-toe-long-boots-black": "/images-1/models/look-3-1080.webp",
+  "bow-chunky-heel-pumps-black": "/images-1/models/look-6-1080.webp",
+  "quilted-vanity-bag-floral": "/images-1/models/look-2-1080.webp",
+  "quilted-vanity-bag-black": "/images-1/models/look-5-1080.webp",
+  "long-shoulder-bag-mocha": "/images-1/models/look-3-1080.webp",
+};
+
+/** Verified product-only photos for the 13 live catalog SKUs. */
+export const PRODUCT_IMAGE_BY_SLUG: Record<string, string> = {
+  "blush-shaggy-cardigan-slip": "/images-1/products/blush-shaggy-cardigan-slip.webp",
+  "ribbon-bow-pinafore": "/images-1/products/ribbon-bow-pinafore.webp",
+  "blush-teddy-lace-mini": "/images-1/products/blush-teddy-lace-mini.webp",
+  "belted-wool-maxi-trench": "/images-1/products/belted-wool-maxi-trench.webp",
+  "houndstooth-bow-cape-coat": "/images-1/products/houndstooth-bow-cape-coat.webp",
+  "sheer-polka-dot-ruffle-dress": "/images-1/products/sheer-polka-dot-ruffle-dress.webp",
+  "tulle-flare-mini-skort-black": "/images/snidel-1201/product-only/SWFP265149_c_009_L.jpg",
+  "square-toe-long-boots-beige": "/images/snidel-1201/product-only/SWGS265617_c_056_L.jpg",
+  "square-toe-long-boots-black": "/images/snidel-1201/product-only/SWGS265617_c_009_L.jpg",
+  "bow-chunky-heel-pumps-black": "/images/snidel-1201/product-only/SWGS265619_c_009_L.jpg",
+  "quilted-vanity-bag-floral": "/images/snidel-1201/product-only/SWGB265630_c_930_L.jpg",
+  "quilted-vanity-bag-black": "/images/snidel-1201/product-only/SWGB265630_c_009_L.jpg",
+  "long-shoulder-bag-mocha": "/images/snidel-1201/product-only/SWGB265625_c_058_L.jpg",
 };
 
 export function resolveProductModeImage(slug: string, primaryImageUrl: string | null | undefined, editionCode: string | null | undefined, mode: ProductImageMode): string {
-  if (mode === "model" || !import.meta.env.DEV) {
-    return resolveProductImage(slug, primaryImageUrl, editionCode);
+  if (mode === "model") {
+    return MODEL_IMAGE_BY_SLUG[slug] ?? resolveProductImage(slug, primaryImageUrl, editionCode);
   }
-  const edition = inferEdition(slug, primaryImageUrl, editionCode);
-  const index = [...slug.toLowerCase()].reduce((sum, char) => sum + char.charCodeAt(0), 0) % PRODUCT_ONLY_BY_EDITION[edition].length;
-  return PRODUCT_ONLY_BY_EDITION[edition][index];
+  return PRODUCT_IMAGE_BY_SLUG[slug] ?? resolveProductImage(slug, primaryImageUrl, editionCode);
 }
 
 export function isPlaceholderImageUrl(url?: string | null): boolean {
@@ -116,12 +160,22 @@ export function resolveProductGallery(
     .sort((a, b) => a.displayOrder - b.displayOrder);
 
   if (realImages.length > 0) {
-    return realImages.map((img) => ({
+    const gallery: ResolvedGalleryItem[] = realImages.map((img) => ({
       src: img.imageUrl,
       altText: img.altText,
       colorName: img.colorName,
       isPrimary: img.isPrimary,
     }));
+    const modelGallerySrc = MODEL_GALLERY_BY_SLUG[slug];
+    if (modelGallerySrc && !gallery.some((item) => item.src === modelGallerySrc)) {
+      gallery.push({
+        src: modelGallerySrc,
+        altText: "Ảnh người mẫu mặc",
+        colorName: null,
+        isPrimary: false,
+      });
+    }
+    return gallery;
   }
 
   if (!import.meta.env.DEV) {

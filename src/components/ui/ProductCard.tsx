@@ -2,7 +2,7 @@ import { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Plus } from "lucide-react";
 import { formatVnd } from "@/lib/format";
-import { formatEditDisplay, resolveProductImage, resolveProductModeImage } from "@/features/catalog";
+import { formatEditDisplay, resolveProductModeImage } from "@/features/catalog";
 import type { ProductSummary } from "@/types/api";
 import { Badge } from "./Badge";
 
@@ -10,11 +10,18 @@ export type ProductCardViewMode = "model" | "product";
 
 export interface ProductCardProps {
   product: ProductSummary;
-  /** "model" shows the primary image; "product" shows the edition fallback product shot. */
+  /** "model" shows the verified model-worn photo; "product" shows the verified product photo. */
   viewMode?: ProductCardViewMode;
   quickAddSlot?: ReactNode;
   onQuickAdd?: () => void;
   className?: string;
+}
+
+function imageFitClass(src: string): string {
+  if (src.startsWith("/images-1/models/")) return "object-contain object-bottom pt-2";
+  if (src.startsWith("/images-1/products/")) return "object-cover";
+  if (src.startsWith("/images/snidel-1201/product-only/")) return "object-contain";
+  return "object-cover";
 }
 
 export const ProductCard = memo(function ProductCard({
@@ -27,20 +34,24 @@ export const ProductCard = memo(function ProductCard({
   const [loaded, setLoaded] = useState(false);
   const [hovered, setHovered] = useState(false);
 
-  const primarySrc = resolveProductImage(
+  const modelSrc = resolveProductModeImage(
     product.slug,
     product.primaryImageUrl,
     product.editionCode,
+    "model",
   );
-  const secondarySrc = resolveProductModeImage(
+  const productSrc = resolveProductModeImage(
     product.slug,
     product.primaryImageUrl,
     product.editionCode,
     "product",
   );
-  const showSecondary = hovered && secondarySrc !== primarySrc;
-  const displaySrc = viewMode === "product" ? secondarySrc : primarySrc;
-  const studioCatalog = viewMode === "product" && secondarySrc === primarySrc;
+  const activeSrc = viewMode === "model" ? modelSrc : productSrc;
+  const hoverSrc = viewMode === "model" ? productSrc : modelSrc;
+  const showHover = hovered && hoverSrc !== activeSrc;
+  const activeFit = imageFitClass(activeSrc);
+  const hoverFit = imageFitClass(hoverSrc);
+  const activeIsModel = activeSrc.startsWith("/images-1/models/");
 
   const editionTag = formatEditDisplay(product.editionCode, product.editLabel);
   const isSoldOut = !product.inStock || product.totalStock === 0;
@@ -62,27 +73,21 @@ export const ProductCard = memo(function ProductCard({
           className="block aspect-[3/4] w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F1B1A]"
         >
           <img
-            src={displaySrc}
+            src={activeSrc}
             alt={product.name}
             loading="lazy"
             decoding="async"
             onLoad={() => setLoaded(true)}
-            className={`editorial-img h-full w-full transition-transform duration-300 ${studioCatalog ? "object-contain p-3" : "object-cover group-hover:scale-[1.02]"} ${loaded ? "is-loaded" : ""} ${showSecondary ? "opacity-0" : ""}`}
+            className={`editorial-img h-full w-full transition-transform duration-300 ${activeFit} ${loaded ? "is-loaded" : ""} ${showHover ? "opacity-0" : ""} ${activeIsModel ? "" : "group-hover:scale-[1.02]"}`}
           />
-          {studioCatalog ? (
-            <>
-              <span aria-hidden="true" className="pointer-events-none absolute inset-3 border border-[#1F1B1A]/10" />
-              <span aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-2.5 text-[9px] tracking-[0.18em] text-[#7A6658]/70 uppercase transition-opacity duration-300">Studio</span>
-            </>
-          ) : null}
-          {showSecondary ? (
+          {showHover ? (
             <img
-              src={secondarySrc}
+              src={hoverSrc}
               alt=""
               aria-hidden="true"
               loading="lazy"
               decoding="async"
-              className="editorial-img is-loaded absolute inset-0 h-full w-full object-cover transition-opacity duration-200"
+              className={`editorial-img is-loaded absolute inset-0 h-full w-full ${hoverFit} transition-opacity duration-200`}
             />
           ) : null}
         </Link>
