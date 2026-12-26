@@ -1,5 +1,7 @@
+"use client";
+
 import { useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Check, Copy, Gift, Link2, LogIn, X } from "lucide-react";
 import { Button, EditorialDialog, Field, Input } from "@/components/ui";
 import { validateCheckoutUrl } from "@/components/checkout/PaymentPanel";

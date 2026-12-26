@@ -132,7 +132,7 @@ export function resolveProductImage(
   if (imageUrl && !isPlaceholderImageUrl(imageUrl)) {
     return imageUrl;
   }
-  if (!import.meta.env.DEV) {
+  if (process.env.NODE_ENV === "production") {
     return NEUTRAL_PRODUCT_PLACEHOLDER;
   }
   const edition = inferEdition(slugOrName, imageUrl, editionCode);
@@ -184,7 +184,7 @@ export function resolveProductGallery(
     return gallery;
   }
 
-  if (!import.meta.env.DEV) {
+  if (process.env.NODE_ENV === "production") {
     return [{ src: NEUTRAL_PRODUCT_PLACEHOLDER, altText: null, colorName: null, isPrimary: true }];
   }
 

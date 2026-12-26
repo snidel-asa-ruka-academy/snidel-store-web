@@ -1,3 +1,5 @@
+"use client";
+
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { claimGift, createGift, fetchGiftCard, fetchMyGifts } from "./giftApi";
 import type { ClaimGiftRequest, CreateGiftRequest, GiftCard } from "./types";

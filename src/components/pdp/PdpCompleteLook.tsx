@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+"use client";
+
+import { Link } from "@/lib/router-compat";
 import { ProductCard } from "@/components/ui";
 import { useProductsQuery } from "@/features/catalog";
 import { useActivePromotionsQuery } from "@/features/promotions";

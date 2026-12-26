@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Badge, Button, EditorialDialog, Field, Input } from "@/components/ui";
 import {
   getOrderStatusMeta,
@@ -42,6 +44,7 @@ function canChangeShippingAddress(order: Order | undefined): boolean {
 export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) {
   const open = Boolean(orderCode);
   const detailQuery = useOrderDetailQuery(orderCode ?? undefined, open);
+  const order = detailQuery.data;
   const returnsQuery = useOrderReturnsQuery(orderCode ?? undefined, undefined, open);
   const returns = returnsQuery.data ?? [];
   const cancelMutation = useCancelOrderMutation();
@@ -80,7 +83,6 @@ export function OrderDetailSheet({ orderCode, onClose }: OrderDetailSheetProps) 
     }
   }, [open, orderCode, order]);
 
-  const order = detailQuery.data;
   const statusMeta = order ? getOrderStatusMeta(order.status) : null;
   const paymentMeta = order ? getPaymentStatusMeta(order.paymentStatus) : null;
   const timeline = order?.statusHistory

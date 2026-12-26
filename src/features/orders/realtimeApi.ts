@@ -23,7 +23,7 @@ export interface OrderUpdateEvent {
 }
 
 export function getApiBaseUrl(): string {
-  const raw = import.meta.env.VITE_API_BASE_URL ?? "https://snidel-store-api.onrender.com";
+  const raw = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://snidel-store-api.onrender.com";
   return raw.replace(/\/+$/, "");
 }
 

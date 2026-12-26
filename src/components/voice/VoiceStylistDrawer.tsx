@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@/lib/router-compat";
 import {
   BadgeCheck,
   ImagePlus,

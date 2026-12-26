@@ -1,3 +1,5 @@
+"use client";
+
 import { useMemo, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input } from "@/components/ui";

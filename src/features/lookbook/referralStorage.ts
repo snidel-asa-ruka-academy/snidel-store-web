@@ -1,3 +1,5 @@
+"use client";
+
 const STORAGE_KEY = "snidel:lookbook-ref";
 
 export function saveLookbookRef(slug: string): void {

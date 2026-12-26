@@ -1,5 +1,7 @@
+"use client";
+
 import { useMemo } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate } from "@/lib/router-compat";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { Button, EditorialDialog } from "@/components/ui";
 import { ToastHost } from "@/components/ui/ToastHost";

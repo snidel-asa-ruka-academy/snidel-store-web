@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, type FormEvent } from "react";
 import { Sparkles, Star } from "lucide-react";
 import { Button, Field, Input } from "@/components/ui";

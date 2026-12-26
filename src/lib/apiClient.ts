@@ -101,7 +101,7 @@ export function setApiClientHandlers(handlers: ApiClientHandlers): () => void {
 export function createApiClient(config: ApiClientConfig = {}, useRuntimeHandlers = false) {
   const rawBaseUrl =
     config.baseUrl ??
-    import.meta.env.VITE_API_BASE_URL ??
+    process.env.NEXT_PUBLIC_API_BASE_URL ??
     "https://snidel-store-api.onrender.com";
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
   const getToken =

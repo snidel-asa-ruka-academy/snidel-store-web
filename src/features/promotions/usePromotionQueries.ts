@@ -1,3 +1,5 @@
+"use client";
+
 import { useQuery } from "@tanstack/react-query";
 import { promotionApi } from "./promotionApi";
 import type { PromotionEvaluateItem } from "./types";

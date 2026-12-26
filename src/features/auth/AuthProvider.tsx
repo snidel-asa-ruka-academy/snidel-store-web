@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { setApiClientHandlers } from "@/lib/apiClient";

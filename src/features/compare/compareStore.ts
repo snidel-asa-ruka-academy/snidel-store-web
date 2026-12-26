@@ -27,14 +27,14 @@ export const useCompareStore = create<CompareState>()(
         }
         if (current.length >= MAX_COMPARE_ITEMS) {
           showToast({
-            message: `Chỉ có thể so sánh tối đa ${MAX_COMPARE_ITEMS} thiết kế cùng lúc.`,
-            tone: "error",
+            title: `Chỉ có thể so sánh tối đa ${MAX_COMPARE_ITEMS} thiết kế cùng lúc.`,
+            kind: "error",
           });
           return;
         }
         set({ slugs: [...current, slug] });
         if (name) {
-          showToast({ message: `Đã ghim "${name}" vào bảng so sánh.`, tone: "success" });
+          showToast({ title: `Đã ghim "${name}" vào bảng so sánh.`, kind: "success" });
         }
       },
       remove: (slug) => {

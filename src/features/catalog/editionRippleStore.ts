@@ -1,3 +1,5 @@
+"use client";
+
 import { create } from "zustand";
 import { flushSync } from "react-dom";
 import type { LiquidRippleEvent, DropOrigin } from "@/components/ui/LiquidDropOverlay";

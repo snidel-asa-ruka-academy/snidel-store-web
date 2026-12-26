@@ -102,7 +102,7 @@ function rgbToHsl(r: number, g: number, b: number) {
   return { h: hue, s: saturation, l: lightness };
 }
 
-export function hexToRgba(colorHex?: string | null, alpha: number): string {
+export function hexToRgba(colorHex: string | null | undefined, alpha: number): string {
   const { r, g, b } = hexToRgb(normalizeHexColor(colorHex) ?? FALLBACK_HEX);
   const clamped = Math.min(1, Math.max(0, alpha));
   return `rgba(${r}, ${g}, ${b}, ${clamped})`;

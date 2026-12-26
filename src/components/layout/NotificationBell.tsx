@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Bell, BellOff } from "lucide-react";
 import { useAuthStore } from "@/features/auth/authStore";
 import { isApiError } from "@/types/problemDetail";

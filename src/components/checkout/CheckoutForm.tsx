@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate } from "@/lib/router-compat";
 import { Button, Field, Input } from "@/components/ui";
 import { useAuthStore } from "@/features/auth/authStore";
 import { useAddressesQuery } from "@/features/auth/useAuthQueries";

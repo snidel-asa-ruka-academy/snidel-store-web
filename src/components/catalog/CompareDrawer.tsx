@@ -1,4 +1,6 @@
-import { Link } from "react-router";
+"use client";
+
+import { Link } from "@/lib/router-compat";
 import { Scale, X } from "lucide-react";
 import { Badge, Button, EditorialDialog } from "@/components/ui";
 import { formatEditDisplay, resolveProductImage, useProductDetailQuery } from "@/features/catalog";

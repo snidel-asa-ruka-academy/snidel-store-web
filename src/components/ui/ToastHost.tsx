@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Info, Loader2, TriangleAlert, X } from "lucide-react";

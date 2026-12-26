@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, type KeyboardEvent } from "react";
 import { Check, Lock } from "lucide-react";
 import { Button, Input } from "@/components/ui";

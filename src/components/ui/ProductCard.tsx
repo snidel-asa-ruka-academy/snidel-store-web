@@ -1,5 +1,7 @@
+"use client";
+
 import { memo, useState, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link } from "@/lib/router-compat";
 import { Plus, Scale } from "lucide-react";
 import { useCompareStore } from "@/features/compare";
 import { formatDateVN, formatVnd } from "@/lib/format";

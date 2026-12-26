@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "@/lib/router-compat";
 import { Menu, Search, ShoppingBag, User, X } from "lucide-react";
 import { EditionSwitcher } from "./EditionSwitcher";
 import { NotificationBell } from "./NotificationBell";

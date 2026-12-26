@@ -1,5 +1,7 @@
+"use client";
+
 import { useEffect, useRef } from "react";
-import { useSearchParams } from "react-router";
+import { useSearchParams } from "@/lib/router-compat";
 import { catalogApi } from "@/features/catalog/catalogApi";
 import { useCart } from "@/features/cart/useCart";
 import { useCartDrawerStore } from "@/features/cart/cartDrawerStore";

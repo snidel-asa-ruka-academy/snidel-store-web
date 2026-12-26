@@ -1,3 +1,5 @@
+"use client";
+
 import { useState, type FormEvent } from "react";
 import { Button, EditorialDialog, Field, Input } from "@/components/ui";
 import type { Address, UpsertAddressRequest } from "@/types/api";
